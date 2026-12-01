@@ -27,6 +27,9 @@ a = Analysis(
     binaries=[],
     datas=[
         ('assets/sprites', 'assets/sprites'),
+        # Orbi, the Antigravity pet (original art, MIT). Codex pets are read
+        # from the user's own Codex install at runtime, never bundled.
+        ('assets/pets', 'assets/pets'),
         ('assets/icon.png', 'assets'),
         ('assets/icon.ico', 'assets'),
         # Font Awesome 6 Free (Solid) — tab/nav icons. Loaded via QFontDatabase
@@ -107,7 +110,8 @@ a.binaries = TOC([b for b in a.binaries
 # 3. Image-format plugins the app never decodes. It loads PNG sprites/icons (PNG
 #    support is built into Qt6Gui) and uses the .ico window icon, so keep only qico.
 _DROP_IMG = (
-    'qjpeg', 'qtiff', 'qgif', 'qwebp', 'qwbmp', 'qtga', 'qicns',
+    # qwebp is KEPT: Codex pet spritesheets are WebP (see pet_player.py).
+    'qjpeg', 'qtiff', 'qgif', 'qwbmp', 'qtga', 'qicns',
     'qsvg', 'qsvgicon', 'qpdf',
 )
 a.binaries = TOC([b for b in a.binaries

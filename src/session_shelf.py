@@ -489,6 +489,8 @@ def scoped_reset_text(window, minutes: int) -> str:
     time for every scoped window seen so far, but one without must not read as
     "resets in 0m"."""
     if window.resets_at is None:
+        if getattr(window, "fresh", False):   # AGENTMETER Codex/Antigravity
+            return "new window starts on next use"
         return "reset time not reported"
     return f"resets in {format_minutes(minutes)}"
 
@@ -1705,6 +1707,8 @@ class CompactView(QWidget):
                                       spacing=3 + 4, top_margin=4)
         bcol.addWidget(self.scoped_rows)
         outer.addWidget(bars)
+        self._claude_bar_widgets = (self.s_label, self.s_pct, self.s_bar, self.s_reset,
+                                    self.w_label, self.w_pct, self.w_bar, self.w_reset)
 
         # scrollable session list
         self._scroll = QScrollArea(objectName="compactScroll")
@@ -1779,6 +1783,13 @@ class CompactView(QWidget):
         parent_col.addWidget(bar)
         parent_col.addWidget(reset)
         return label, pct, bar, reset
+
+    def set_claude_visible(self, on: bool) -> None:
+        """AGENTMETER: hide Claude's bars and session list when Claude is off;
+        Codex/Antigravity rows (scoped_rows) stay."""
+        for w in self._claude_bar_widgets:
+            w.setVisible(on)
+        self._scroll.setVisible(on)
 
     def _make_scoped_row(self):
         row = QWidget()

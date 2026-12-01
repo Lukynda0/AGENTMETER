@@ -666,6 +666,12 @@ QLabel#title { font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #e
 QLabel#group { font-size: 13px; font-weight: 600; color: #9ca3af; letter-spacing: 2px; }
 QLabel#rowLabel { font-size: 14px; color: #9ca3af; }
 QLabel#pct { font-size: 40px; font-weight: 700; color: #e6edf3; }
+QLabel#provName { font-size: 13px; font-weight: 700; color: #e6edf3; letter-spacing: 1px; }
+QLabel#provState { font-size: 11px; color: #9ca3af; }
+QLabel#provRowLabel { font-size: 11px; color: #9ca3af; }
+QLabel#provPct { font-size: 13px; font-weight: 700; color: #e6edf3; }
+QLabel#provReset { font-size: 11px; color: #9ca3af; }
+QFrame#provDivider { background-color: #1f2937; border: 0; }
 QLabel#reset { font-size: 12px; color: #9ca3af; }
 QLabel#statusText { font-size: 12px; font-weight: 600; }
 QLabel#statusText[level="warn"] { color: #f59e0b; }
