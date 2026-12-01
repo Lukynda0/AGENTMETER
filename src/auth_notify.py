@@ -39,7 +39,7 @@ AUTH_FAILURE_STATUSES = frozenset({
 
 _LOST_BODIES = {
     "auth-expired":
-        "The Claude token expired. Clawdmeter is trying to refresh it.",
+        "The Claude token expired. AGENTMETER is trying to refresh it.",
     "reauth-needed":
         "The Claude token expired and can't be refreshed — sign in again "
         "from Settings, or run: claude auth login",
@@ -47,9 +47,9 @@ _LOST_BODIES = {
         "No Claude credentials were found, so usage can't be read.",
 }
 
-LOST_TITLE = "Clawdmeter can't read your usage"
-REAUTH_TITLE = "Clawdmeter needs you to sign in"
-RESTORED_TITLE ="Clawdmeter is reading your usage again"
+LOST_TITLE = "AGENTMETER can't read your usage"
+REAUTH_TITLE = "AGENTMETER needs you to sign in"
+RESTORED_TITLE ="AGENTMETER is reading your usage again"
 RESTORED_BODY = "The connection recovered — the 5h and 7d windows are live again."
 
 

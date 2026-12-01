@@ -189,5 +189,5 @@ def start_login() -> tuple[bool, str]:
         )
     return True, (
         "Signing in with Claude Code — finish in the window that just opened. "
-        "Clawdmeter picks the new token up on its next poll."
+        "AGENTMETER picks the new token up on its next poll."
     )

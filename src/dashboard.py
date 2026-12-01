@@ -430,7 +430,7 @@ class MiniWidget(QWidget):
     def __init__(self) -> None:
         super().__init__(None)
         self.setObjectName("miniRoot")
-        self.setWindowTitle("Clawdmeter")
+        self.setWindowTitle("AGENTMETER")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(STYLESHEET)
         if sys.platform == "darwin":
@@ -671,7 +671,7 @@ class ResetToast(QWidget):
     def __init__(self) -> None:
         super().__init__(None)
         self.setObjectName("toastShell")
-        self.setWindowTitle("Clawdmeter")
+        self.setWindowTitle("AGENTMETER")
         self._show_seq = 0  # bumps each show so the sprite restarts its anim
         self._on_click = None  # optional per-message click action (else `clicked`)
         # Frameless, on-top, no taskbar entry, and — critically — never steal
@@ -899,7 +899,7 @@ class TitleBar(QWidget):
 
         # The app icon now lives at the top of the nav rail (so it survives the
         # auto-hide title bar), not here. The title bar starts with the wordmark.
-        name = QLabel("CLAWDMETER", objectName="titleAppName")
+        name = QLabel("AGENTMETER", objectName="titleAppName")
         row.addWidget(name)
         row.addStretch(1)
 
@@ -1724,7 +1724,7 @@ class CustomThemeEditor(QDialog):
         base = theme.parse_custom(text)
         if base is None:
             QMessageBox.warning(self, "Import failed",
-                                "That file isn't a valid Clawdmeter theme.")
+                                "That file isn't a valid AGENTMETER theme.")
             return
         # Load into the working copy — previews live, applies on Apply like any edit.
         self._working = base
@@ -1983,7 +1983,7 @@ class SettingsPanel(QWidget):
                   if sys.platform == "darwin"
                   else "system tray — click the tray icon")
         startup_hint = QLabel(
-            f"Launch Clawdmeter automatically when you {_verb}. It starts "
+            f"Launch AGENTMETER automatically when you {_verb}. It starts "
             f"quietly in the {_where} to open it.",
             objectName="sectionHint")
         startup_hint.setWordWrap(True)
@@ -2002,7 +2002,7 @@ class SettingsPanel(QWidget):
         # ways on a detail that does not matter to the reader.
         _menu = "menu bar menu" if sys.platform == "darwin" else "tray menu"
         updates_hint = QLabel(
-            "Clawdmeter doesn't update itself. When a newer release is "
+            "AGENTMETER doesn't update itself. When a newer release is "
             f"published on GitHub, the {_menu} shows an “Update available” "
             "item — click it to open the download page.",
             objectName="sectionHint",
@@ -2303,9 +2303,9 @@ class SettingsPanel(QWidget):
         self.notify_sound_check.toggled.connect(self._on_notify_sound_toggled)
         toast_box.addWidget(self.notify_sound_check)
         self.notify_popup_check = QCheckBox(
-            "Bring the Clawdmeter dashboard to the front")
+            "Bring the AGENTMETER dashboard to the front")
         self.notify_popup_check.setToolTip(
-            "Raises the main Clawdmeter window on an alert. The toast already "
+            "Raises the main AGENTMETER window on an alert. The toast already "
             "appears on top of other apps, so turn this on only if you want "
             "the full dashboard in front of you.")
         self.notify_popup_check.setChecked(app_settings.get_reset_notify_popup())
@@ -2388,7 +2388,7 @@ class SettingsPanel(QWidget):
             # DOES matter is update_check.REPO, which builds the releases API
             # URL and gates which release URLs are trusted; that one has to move
             # in the same commit as the rename or update checking breaks.
-            f"Clawdmeter  v{app_settings.APP_VERSION}\n"
+            f"AGENTMETER  v{app_settings.APP_VERSION}\n"
             "AGENTMETER fork · github.com/Lukynda0/AGENTMETER\n"
             "adds OpenAI Codex + Google Antigravity tracking and pets\n\n"
             "Based on Clawdmeter by Nick Welter (@weltern) & Claude\n"
@@ -2540,7 +2540,7 @@ class SettingsPanel(QWidget):
             needs_refresh = False
             keychain_note = (
                 "On macOS the token is stored in the login Keychain — run "
-                "`claude` to refresh it; Clawdmeter re-reads it automatically."
+                "`claude` to refresh it; AGENTMETER re-reads it automatically."
             )
             self.refresh_token_btn.setEnabled(False)
             self.refresh_token_btn.setText("Managed by the macOS Keychain")
@@ -3052,7 +3052,7 @@ class SettingsPanel(QWidget):
 
         def worker() -> None:
             ok, msg = _dispatch_push(
-                "Clawdmeter test",
+                "AGENTMETER test",
                 "If you can see this, your phone notifications are set up.",
             )
             self._push_test_result.emit(ok, msg)
@@ -3100,7 +3100,7 @@ class SettingsPanel(QWidget):
         ok, msg = run_at_startup.enable() if checked else run_at_startup.disable()
         if not ok:
             QMessageBox.warning(
-                self, "Clawdmeter",
+                self, "AGENTMETER",
                 f"Couldn't update the startup setting:\n{msg}")
             # Revert the box to the registry's actual state without re-firing.
             self.startup_check.blockSignals(True)
@@ -3117,18 +3117,18 @@ class SettingsPanel(QWidget):
         if start_menu.has_shortcut():
             ok, msg = start_menu.remove_shortcut()
             if not ok:
-                QMessageBox.warning(self, "Clawdmeter", f"Failed to remove shortcut:\n{msg}")
+                QMessageBox.warning(self, "AGENTMETER", f"Failed to remove shortcut:\n{msg}")
         else:
             ok, msg = start_menu.create_shortcut()
             if ok:
                 QMessageBox.information(
-                    self, "Clawdmeter",
-                    "Added Clawdmeter to your Start menu.\n\n"
-                    "Open Start, find Clawdmeter, right-click it, "
+                    self, "AGENTMETER",
+                    "Added AGENTMETER to your Start menu.\n\n"
+                    "Open Start, find AGENTMETER, right-click it, "
                     "and choose Pin to Start.",
                 )
             else:
-                QMessageBox.warning(self, "Clawdmeter", f"Failed to create shortcut:\n{msg}")
+                QMessageBox.warning(self, "AGENTMETER", f"Failed to create shortcut:\n{msg}")
         self._refresh_start_menu_btn()
 
     def _choose_credentials(self) -> None:
@@ -3138,7 +3138,7 @@ class SettingsPanel(QWidget):
             os.environ["CLAUDE_CREDENTIALS_PATH"] = path
             app_settings.set_credentials_override(path)
             self._refresh_cred_status()
-            QMessageBox.information(self, "Clawdmeter", f"Using:\n{path}\n(next poll within 60s)")
+            QMessageBox.information(self, "AGENTMETER", f"Using:\n{path}\n(next poll within 60s)")
 
     def _reset_credentials(self) -> None:
         os.environ.pop("CLAUDE_CREDENTIALS_PATH", None)
@@ -3329,7 +3329,7 @@ class _StatsWorker(QThread):
 class Dashboard(QMainWindow):
     def __init__(self, mock: bool = False) -> None:
         super().__init__()
-        self.setWindowTitle("Clawdmeter")
+        self.setWindowTitle("AGENTMETER")
         if sys.platform == "darwin":
             # macOS: a native window (rounded corners + shadow + real traffic
             # lights); macos_window.style() makes the titlebar transparent + full-
@@ -3676,7 +3676,7 @@ class Dashboard(QMainWindow):
         # messageClicked is global, so the handler checks for a pending update.
         self._tray.messageClicked.connect(self._on_tray_message_clicked)
         self._update_info = None
-        self._tray.setToolTip("Clawdmeter - starting…")
+        self._tray.setToolTip("AGENTMETER - starting…")
         self._tray.show()
         # Whether the desktop actually has a system tray to dock into. On Windows
         # there always is one; on Linux it depends on the DE (e.g. GNOME needs an
@@ -4619,9 +4619,9 @@ class Dashboard(QMainWindow):
         self._update_info = info
         self._update_action.setText(f"Update available ({info.version}) — get it")
         self._update_action.setVisible(True)
-        self._tray.setToolTip(f"Clawdmeter — update {info.version} available")
+        self._tray.setToolTip(f"AGENTMETER — update {info.version} available")
         self._toast.show_message(
-            "Clawdmeter update available",
+            "AGENTMETER update available",
             f"Version {info.version} is out — click here or the tray menu to "
             "open the download page.",
             on_click=self._open_update_page,
@@ -4633,16 +4633,16 @@ class Dashboard(QMainWindow):
         if info is None:
             self._toast.show_message(
                 "You're up to date",
-                f"Clawdmeter {app_settings.APP_VERSION} is the latest version.",
+                f"AGENTMETER {app_settings.APP_VERSION} is the latest version.",
             )
 
     def _check_for_updates_now(self) -> None:
         checker = getattr(self, "_update_checker", None)
         if checker is None:
             self._toast.show_message(
-                "Clawdmeter", "Update check isn't available in mock mode.")
+                "AGENTMETER", "Update check isn't available in mock mode.")
             return
-        self._toast.show_message("Clawdmeter", "Checking for updates…")
+        self._toast.show_message("AGENTMETER", "Checking for updates…")
         checker.request_check()
 
     def _open_update_page(self) -> None:
@@ -4973,7 +4973,7 @@ class Dashboard(QMainWindow):
             # Same wording as the badge, so the tray and the window can't
             # disagree — and so the tooltip stops reading as a raw status slug.
             failure = FAILURE_BADGES.get((s.status or "").lower())
-            self._tray.setToolTip(f"Clawdmeter - {failure[0] if failure else s.status}")
+            self._tray.setToolTip(f"AGENTMETER - {failure[0] if failure else s.status}")
             self._last_tooltip = ""  # force a fresh stats tooltip on recovery
             return
 
@@ -5127,7 +5127,7 @@ class Dashboard(QMainWindow):
         """Tray hover tooltip with live session/weekly usage. Shared by the
         60s poll and the 1s countdown tick so the reset times stay current."""
         text = (
-            "Clawdmeter\n"
+            "AGENTMETER\n"
             f"Session {session_pct}% (resets {_format_minutes(session_reset)})\n"
             f"Weekly {weekly_pct}% (resets {_format_minutes(weekly_reset)})"
         )
@@ -5752,8 +5752,8 @@ class Dashboard(QMainWindow):
             return
         settings.setValue("ui/tray_notice_shown", True)
         QMessageBox.information(
-            self, "Clawdmeter",
-            "No system tray was detected, so the Clawdmeter tray icon won't "
+            self, "AGENTMETER",
+            "No system tray was detected, so the AGENTMETER tray icon won't "
             "appear. The window still works normally.\n\n"
             "On GNOME, enable the AppIndicator/Tray extension to get the tray "
             "icon back.",

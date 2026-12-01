@@ -44,7 +44,7 @@ def has_shortcut() -> bool:
 
 
 def _target_exe() -> Path:
-    """Path to the running Clawdmeter executable (or python.exe in dev)."""
+    """Path to the running AGENTMETER executable (or python.exe in dev)."""
     return Path(sys.executable).resolve()
 
 
@@ -69,7 +69,7 @@ def create_shortcut() -> tuple[bool, str]:
         f"$s.TargetPath = '{_ps_quote(str(target))}'; "
         f"$s.WorkingDirectory = '{_ps_quote(str(target.parent))}'; "
         f"$s.IconLocation = '{_ps_quote(str(target))}'; "
-        f"$s.Description = 'Clawdmeter - Claude Code usage dashboard'; "
+        f"$s.Description = 'AGENTMETER - Claude Code usage dashboard'; "
         f"$s.Save()"
     )
     try:
