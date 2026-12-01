@@ -73,8 +73,8 @@ def test_extract_sha256_bare_hash():
 def test_extract_sha256_prefers_line_naming_the_exe():
     other = "b" * 64
     wanted = "c" * 64
-    body = f"checksum: {other}\nClawdmeter.exe  {wanted}\n"
-    assert extract_sha256(body, "Clawdmeter.exe") == wanted
+    body = f"checksum: {other}\nAGENTMETER.exe  {wanted}\n"
+    assert extract_sha256(body, "AGENTMETER.exe") == wanted
 
 
 def test_extract_sha256_none_when_absent():
@@ -148,10 +148,10 @@ def test_fetch_latest_parses_release():
     payload = {
         "tag_name": "v2.2.0",
         "html_url": "https://github.com/Lukynda0/AGENTMETER/releases/tag/v2.2.0",
-        "body": f"Clawdmeter.exe  {h}\nShiny new things.",
+        "body": f"AGENTMETER.exe  {h}\nShiny new things.",
         "assets": [
-            {"name": "Clawdmeter.exe",
-             "browser_download_url": "https://example.com/Clawdmeter.exe"},
+            {"name": "AGENTMETER.exe",
+             "browser_download_url": "https://example.com/AGENTMETER.exe"},
         ],
     }
     unwin = _force_windows()   # this test exercises the .exe asset path
@@ -164,7 +164,7 @@ def test_fetch_latest_parses_release():
     assert isinstance(info, UpdateInfo)
     assert info.version == "2.2.0"
     assert info.tag == "v2.2.0"
-    assert info.asset_url == "https://example.com/Clawdmeter.exe"
+    assert info.asset_url == "https://example.com/AGENTMETER.exe"
     assert info.sha256 == h
 
 
@@ -210,10 +210,10 @@ def test_fetch_latest_macos_picks_zip_asset():
     payload = {
         "tag_name": "v2.5.0",
         "html_url": "https://github.com/Lukynda0/AGENTMETER/releases/tag/v2.5.0",
-        "body": f"Clawdmeter.exe  {h_win}\nClawdmeter-macos.zip  {h_mac}\n",
+        "body": f"AGENTMETER.exe  {h_win}\nClawdmeter-macos.zip  {h_mac}\n",
         "assets": [
-            {"name": "Clawdmeter.exe",
-             "browser_download_url": "https://example.com/Clawdmeter.exe"},
+            {"name": "AGENTMETER.exe",
+             "browser_download_url": "https://example.com/AGENTMETER.exe"},
             {"name": "Clawdmeter-macos.zip",
              "browser_download_url": "https://example.com/Clawdmeter-macos.zip"},
         ],
@@ -238,7 +238,7 @@ def test_fetch_latest_macos_default_asset_name_when_absent():
     payload = {
         "tag_name": "v2.5.0",
         "html_url": "https://github.com/Lukynda0/AGENTMETER/releases/tag/v2.5.0",
-        "body": f"Clawdmeter.exe  {h_win}\nClawdmeter-macos.zip  {h_mac}\n",
+        "body": f"AGENTMETER.exe  {h_win}\nClawdmeter-macos.zip  {h_mac}\n",
         "assets": [],
     }
     unmac = _force_macos()
@@ -275,11 +275,11 @@ def test_fetch_latest_linux_picks_tarball_asset():
     payload = {
         "tag_name": "v3.0.0",
         "html_url": "https://github.com/Lukynda0/AGENTMETER/releases/tag/v3.0.0",
-        "body": (f"Clawdmeter.exe  {h_win}\n"
+        "body": (f"AGENTMETER.exe  {h_win}\n"
                  f"Clawdmeter-3.0.0-linux-x86_64.tar.gz  {h_lin}\n"),
         "assets": [
-            {"name": "Clawdmeter.exe",
-             "browser_download_url": "https://example.com/Clawdmeter.exe"},
+            {"name": "AGENTMETER.exe",
+             "browser_download_url": "https://example.com/AGENTMETER.exe"},
             {"name": "Clawdmeter-3.0.0-linux-x86_64.tar.gz",
              "browser_download_url":
                  "https://example.com/Clawdmeter-3.0.0-linux-x86_64.tar.gz"},

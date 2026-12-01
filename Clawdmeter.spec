@@ -1,6 +1,6 @@
-# PyInstaller spec for Clawdmeter.
+# PyInstaller spec for AGENTMETER.
 # Build with:  pyinstaller Clawdmeter.spec
-# Output:      dist/Clawdmeter.exe (single-file, no console)
+# Output:      dist/AGENTMETER.exe (single-file, no console)
 
 # -*- mode: python ; coding: utf-8 -*-
 
@@ -204,11 +204,11 @@ if sys.platform == 'win32':
                     StringStruct('FileDescription',
                                  'AGENTMETER — Claude Code, Codex and Antigravity usage dashboard'),
                     StringStruct('FileVersion', _ver_str),
-                    StringStruct('InternalName', 'Clawdmeter'),
+                    StringStruct('InternalName', 'AGENTMETER'),
                     StringStruct('LegalCopyright',
                                  '© 2026 Nick Welter · MIT licensed · '
                                  'Clawd mascot © Anthropic PBC'),
-                    StringStruct('OriginalFilename', 'Clawdmeter.exe'),
+                    StringStruct('OriginalFilename', 'AGENTMETER.exe'),
                     StringStruct('ProductName', 'AGENTMETER'),
                     StringStruct('ProductVersion', _ver_str),
                     StringStruct('Comments',
@@ -243,7 +243,7 @@ if _IS_MAC:
         a.scripts,
         [],
         exclude_binaries=True,          # onedir: binaries go into COLLECT below
-        name='Clawdmeter',
+        name='AGENTMETER',
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,
@@ -265,7 +265,7 @@ if _IS_MAC:
         strip=False,
         upx=False,
         upx_exclude=[],
-        name='Clawdmeter',
+        name='AGENTMETER',
     )
 
     # --- macOS .app bundle --------------------------------------------------
@@ -302,7 +302,7 @@ else:
         a.zipfiles,
         a.datas,
         [],
-        name='Clawdmeter',
+        name='AGENTMETER',
         debug=False,
         bootloader_ignore_signals=False,
         strip=False,

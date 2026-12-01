@@ -105,7 +105,8 @@ from session_shelf import (
 import scoped_windows
 from sprite_player import SpritePlayer, assets_root
 from pet_player import codex_pets
-from provider_panel import MockProviderFeed, ProviderPanel, ProviderPoller
+from provider_panel import (TOOL_COLORS, MockProviderFeed, ProviderPanel, ProviderPoller,
+                            current_pet_source)
 from providers import ProviderAlerts
 import agent_sessions
 from transcript import (
@@ -461,6 +462,11 @@ class MiniWidget(QWidget):
 
         self.sprite = SpritePlayer(size=self.SPRITE)
         row.addWidget(self.sprite)
+        # AGENTMETER: when Codex or Antigravity is the most recently active
+        # tool, its pet takes the mascot slot instead of Clawd.
+        self.pet = None
+        self._pet_provider = None
+        self._mascot_row = row
 
         # Two stacked rows — session (bright) over weekly (dim). Each pairs a
         # right-aligned percentage with a small absolute reset time so the
@@ -489,6 +495,28 @@ class MiniWidget(QWidget):
         self._set_rows_tooltip([])
 
     _TOOLTIP_HINT = "Double-click to expand · drag to move"
+
+    def show_pet(self, provider: str | None, activity: str = "idle") -> None:
+        """Put ``provider``'s pet in the mascot slot (None = back to Clawd)."""
+        from pet_player import PetSprite
+        if provider is None:
+            if self.pet is not None:
+                self.pet.hide()
+                self.pet.stop()
+            self.sprite.show()
+            return
+        if self.pet is None or provider != self._pet_provider:
+            if self.pet is not None:
+                self._mascot_row.removeWidget(self.pet)
+                self.pet.stop()
+                self.pet.deleteLater()
+            self.pet = PetSprite(current_pet_source(provider), size=self.SPRITE)
+            self._mascot_row.insertWidget(0, self.pet)
+            self._pet_provider = provider
+        self.sprite.hide()
+        self.pet.show()
+        self.pet.resume()
+        self.pet.set_anims(f"mini:{provider}:{activity}")
 
     def set_claude_visible(self, on: bool) -> None:
         """Hide Claude's session/weekly rows when Claude is switched off."""
@@ -792,10 +820,14 @@ class ResetToast(QWidget):
         super().leaveEvent(e)
         self._close_btn.hide()
 
-    def show_message(self, title: str, body: str, on_click=None) -> None:
+    def show_message(self, title: str, body: str, on_click=None,
+                     provider: str | None = None) -> None:
         """Show (or re-show) the toast with new text and restart the timer.
         `on_click`, if given, runs when the toast is clicked (instead of emitting
-        `clicked`) — e.g. the update toast opens the download page."""
+        `clicked`) — e.g. the update toast opens the download page.
+        `provider` ("codex" / "antigravity") shows that tool's pet instead of
+        Clawd (AGENTMETER)."""
+        self._set_toast_pet(provider)
         self._on_click = on_click
         self.title.setText(title)
         self.body.setText(body)
@@ -819,6 +851,22 @@ class ResetToast(QWidget):
         self._fade.start()
 
         self._dismiss_timer.start(self.DURATION_MS)
+
+    def _set_toast_pet(self, provider) -> None:
+        from pet_player import PetSprite
+        pet = getattr(self, "_pet", None)
+        if pet is not None:
+            pet.stop()
+            pet.hide()
+            pet.deleteLater()
+            self._pet = None
+        if provider is None:
+            self.sprite.show()
+            return
+        self._pet = PetSprite(current_pet_source(provider), size=44)
+        self.sprite.parentWidget().layout().insertWidget(0, self._pet, 0, Qt.AlignVCenter)
+        self._pet.set_anims("toast:planning")
+        self.sprite.hide()
 
     def dismiss(self) -> None:
         """Fade out and hide. Safe to call when already hidden."""
@@ -3413,7 +3461,9 @@ class Dashboard(QMainWindow):
         layout.setSpacing(12)
         claude_head = QHBoxLayout()
         claude_head.setSpacing(8)
-        claude_head.addWidget(QLabel("CLAUDE", objectName="provName"))
+        claude_name = QLabel("CLAUDE", objectName="provName")
+        claude_name.setStyleSheet(f"color: {TOOL_COLORS['claude']};")
+        claude_head.addWidget(claude_name)
         claude_head.addStretch(1)
         self.claude_state = QLabel("", objectName="provState")
         claude_head.addWidget(self.claude_state)
@@ -4471,6 +4521,28 @@ class Dashboard(QMainWindow):
         self._push_provider_rows()
         self._refresh_compact_sessions()
         self._check_provider_alerts(snaps)
+        self._update_mini_focus()
+
+    def _update_mini_focus(self) -> None:
+        """The mini view has one mascot slot: give it to the tool that was
+        active most recently — Clawd for Claude, otherwise that tool's pet.
+        With Claude switched off, a pet always takes it."""
+        claude_on = app_settings.get_show_claude()
+        best, best_ts, best_act = None, -1.0, "idle"
+        if claude_on:
+            st = self._transcript_state
+            best_ts = (st.last_event_ts or 0.0) if st is not None else 0.0
+        for prov in ("codex", "antigravity"):
+            snap = self.provider_panel.snapshot(prov)
+            if snap is None or not self.provider_panel._is_on(prov):
+                continue
+            sessions = [s for s in snap.sessions if s.last_event_ts]
+            ts = max((s.last_event_ts for s in sessions), default=snap.last_activity or 0.0)
+            if ts > best_ts or (not claude_on and best is None):
+                newest = max(sessions, key=lambda s: s.last_event_ts) if sessions else None
+                act = "idle" if newest is None or newest.is_stale else newest.activity.value
+                best, best_ts, best_act = prov, ts, act
+        self.mini.show_pet(best, best_act)
 
     def _check_provider_alerts(self, snaps: dict) -> None:
         """Approaching / reached / reset alerts for Codex and Antigravity over
@@ -4509,7 +4581,7 @@ class Dashboard(QMainWindow):
                     lines.append(f"{e.window} limit has reset — you can resume.")
                 else:
                     lines.append(f"{e.window} is at {e.pct}% of your limit.")
-            self._deliver_alert(title, "\n".join(lines))
+            self._deliver_alert(title, "\n".join(lines), provider=prov)
 
     def _refresh_compact_sessions(self) -> None:
         cv = getattr(self, "compact_view", None)
@@ -5070,13 +5142,13 @@ class Dashboard(QMainWindow):
 
         self._deliver_alert(title, "\n".join(line(e) for e in events))
 
-    def _deliver_alert(self, title: str, body: str) -> None:
+    def _deliver_alert(self, title: str, body: str, provider: str | None = None) -> None:
         """Send an alert over the user's chosen channels (shared by reset and
         approaching alerts). Windows channel: the themed toast + tray flash,
         with sound and window-pop as sub-options. Off -> the push channel can
         still fire, so the user can be notified only on their phone/Discord."""
         if app_settings.get_reset_notify_toast():
-            self._toast.show_message(title, body)
+            self._toast.show_message(title, body, provider=provider)
             self._start_tray_flash()
             if app_settings.get_reset_notify_sound():
                 QApplication.beep()
@@ -5547,6 +5619,7 @@ class Dashboard(QMainWindow):
             # (newest) session.
             self._transcript_state = states[0]
             self._drive_mini_from(states[0])
+            self._update_mini_focus()
         else:
             self._shelf_active = False
             self.shelf.hide()

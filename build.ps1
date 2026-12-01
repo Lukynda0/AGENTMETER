@@ -1,5 +1,5 @@
-# Build script for Clawdmeter (Windows build).
-# Creates a venv, installs deps, and produces dist/Clawdmeter.exe.
+# Build script for AGENTMETER (Windows build).
+# Creates a venv, installs deps, and produces dist/AGENTMETER.exe.
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -36,7 +36,7 @@ Invoke-Checked "pyinstaller" { & .\.venv\Scripts\pyinstaller.exe --clean Clawdme
 # release (and/or paste the hash into the notes) so the in-app update check can
 # verify a downloaded build before swapping it in. Format: "<hash>  <name>",
 # which update_check.extract_sha256() reads back.
-$exe = "$root\dist\Clawdmeter.exe"
+$exe = "$root\dist\AGENTMETER.exe"
 
 # Belt and braces: even on a clean exit, refuse to hash an exe this run did not
 # write. Catches a future build step that reports success without producing an
@@ -47,11 +47,11 @@ if (-not (Test-Path $exe)) {
 if ((Get-Item $exe).LastWriteTime -lt $startedAt) {
     throw ("$exe is older than this build (written " +
            "$((Get-Item $exe).LastWriteTime), build started $startedAt). " +
-           "The build did not replace it — is Clawdmeter.exe still running?")
+           "The build did not replace it — is AGENTMETER.exe still running?")
 }
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-Set-Content -Path "$exe.sha256" -Value "$hash  Clawdmeter.exe" -Encoding ascii
+Set-Content -Path "$exe.sha256" -Value "$hash  AGENTMETER.exe" -Encoding ascii
 
 Write-Output ""
 Write-Output "Built:   $exe"

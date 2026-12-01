@@ -16,7 +16,9 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 
 def _server_name() -> str:
-    base = "Clawdmeter.singleton"
+    # AGENTMETER has its own name so it can run beside an upstream Clawdmeter
+    # (with the shared name, launching one just raised the other's window).
+    base = "AGENTMETER.singleton"
     if sys.platform == "win32":
         return base
     # Off Windows the socket lives in a shared filesystem namespace (e.g. /tmp),

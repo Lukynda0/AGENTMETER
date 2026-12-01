@@ -52,7 +52,7 @@ def _is_linux() -> bool:
 # seeds the SHA-256 lookup in the release notes (extract_sha256 prefers the line
 # that names this file); the Linux seed is a version-agnostic substring that
 # still matches the real asset's hash line.
-_WINDOWS_ASSET_NAME = "Clawdmeter.exe"
+_WINDOWS_ASSET_NAME = "AGENTMETER.exe"
 _MACOS_ASSET_NAME = "Clawdmeter-macos.zip"
 _LINUX_ASSET_NAME = "linux-x86_64.tar.gz"
 
