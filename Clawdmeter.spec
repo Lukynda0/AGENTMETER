@@ -202,14 +202,14 @@ if sys.platform == 'win32':
                 StringTable('040904B0', [
                     StringStruct('CompanyName', 'Nick Welter'),
                     StringStruct('FileDescription',
-                                 'Clawdmeter — Claude Code usage dashboard'),
+                                 'AGENTMETER — Claude Code, Codex and Antigravity usage dashboard'),
                     StringStruct('FileVersion', _ver_str),
                     StringStruct('InternalName', 'Clawdmeter'),
                     StringStruct('LegalCopyright',
                                  '© 2026 Nick Welter · MIT licensed · '
                                  'Clawd mascot © Anthropic PBC'),
                     StringStruct('OriginalFilename', 'Clawdmeter.exe'),
-                    StringStruct('ProductName', 'Clawdmeter'),
+                    StringStruct('ProductName', 'AGENTMETER'),
                     StringStruct('ProductVersion', _ver_str),
                     StringStruct('Comments',
                                  'Unofficial; not affiliated with Anthropic. '

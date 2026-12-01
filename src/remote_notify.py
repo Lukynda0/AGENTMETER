@@ -191,7 +191,7 @@ def send_webhook(
 
     import httpx  # lazy, mirrors send_ntfy — keeps this Qt/httpx-free at import
 
-    payload = {"title": title, "body": body, "app": "Clawdmeter"}
+    payload = {"title": title, "body": body, "app": "AGENTMETER"}
     try:
         with httpx.Client(timeout=timeout) as http:
             resp = http.post(url, json=payload)

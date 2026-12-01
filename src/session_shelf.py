@@ -1656,7 +1656,7 @@ class CompactView(QWidget):
     def __init__(self) -> None:
         super().__init__(None)
         self.setObjectName("compactRoot")
-        self.setWindowTitle("Clawdmeter")
+        self.setWindowTitle("AGENTMETER")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(COMPACT_STYLESHEET)
         if sys.platform == "darwin":
@@ -1692,7 +1692,7 @@ class CompactView(QWidget):
         if icon_path.exists():
             icon_lbl.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
         trow.addWidget(icon_lbl)
-        trow.addWidget(QLabel("CLAWDMETER", objectName="compactTitle"))
+        trow.addWidget(QLabel("AGENTMETER", objectName="compactTitle"))
         trow.addStretch(1)
         # Caret toggle (points UP in compact -> click expands to full) + the
         # mini button, matching the full window's switcher.

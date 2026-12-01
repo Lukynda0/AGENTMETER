@@ -205,7 +205,7 @@ def test_the_hint_and_the_checkbox_use_the_same_verb(monkeypatch):
                                   ("darwin", "log in", "sign in"),
                                   ("linux", "log in", "sign in")):
         texts = _hints(monkeypatch, platform)
-        startup = [t for t in texts if "Launch Clawdmeter automatically" in t
+        startup = [t for t in texts if "Launch AGENTMETER automatically" in t
                    or t.startswith("Start when I")]
         assert len(startup) == 2, f"{platform}: expected the hint and the checkbox"
         for t in startup:

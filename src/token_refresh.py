@@ -396,7 +396,7 @@ def refresh(path: Path, *, timeout: float = 20.0,
         return RefreshResult(
             False,
             "Token auto-refresh isn't supported on macOS yet — run `claude` to "
-            "re-authenticate. Clawdmeter reads the refreshed token from the "
+            "re-authenticate. AGENTMETER reads the refreshed token from the "
             "Keychain automatically.",
             None,
         )

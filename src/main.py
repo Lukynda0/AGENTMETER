@@ -84,6 +84,9 @@ def main() -> int:
     # native text) is set to match the active theme by apply_theme() below, so a
     # light theme renders correctly on every platform.
     app.setApplicationName("Clawdmeter")
+    # AGENTMETER fork: shown name only; the application NAME above stays
+    # "Clawdmeter" because it picks the data folder (history, themes).
+    app.setApplicationDisplayName("AGENTMETER")
     app.setOrganizationName(app_settings.ORG)
     # Ties the app to packaging/clawdmeter.desktop so Wayland uses its icon
     # (the app_id must match the .desktop basename). No-op on Windows.

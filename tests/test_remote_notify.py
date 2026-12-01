@@ -190,7 +190,7 @@ def test_slack_rejects_empty_and_non_url():
 def test_webhook_posts_expected_json():
     _install_fake_httpx()
     ok, msg = send_webhook("https://example.com/hook", "T", "B")
-    assert ok and _FakeClient.last["json"] == {"title": "T", "body": "B", "app": "Clawdmeter"}
+    assert ok and _FakeClient.last["json"] == {"title": "T", "body": "B", "app": "AGENTMETER"}
 
 
 def test_webhook_rejects_empty():
