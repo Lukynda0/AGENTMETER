@@ -104,6 +104,8 @@ from session_shelf import (
 )
 import scoped_windows
 from sprite_player import SpritePlayer, assets_root
+from pet_player import codex_pets
+from provider_panel import ProviderPanel, ProviderPoller
 from transcript import (
     ACTIVITY_ANIMS,
     ACTIVITY_COLORS,
@@ -485,6 +487,14 @@ class MiniWidget(QWidget):
         self._set_rows_tooltip([])
 
     _TOOLTIP_HINT = "Double-click to expand · drag to move"
+
+    def set_claude_visible(self, on: bool) -> None:
+        """Hide Claude's session/weekly rows when Claude is switched off."""
+        for w in (self.session_pct, self.session_reset, self.session_bar,
+                  self.weekly_pct, self.weekly_reset, self.weekly_bar):
+            w.setVisible(on)
+        if self.isVisible():
+            self.lock_size()
 
     def _set_rows_tooltip(self, labels: list[str]) -> None:
         if not labels:
@@ -1747,7 +1757,8 @@ class SettingsPanel(QWidget):
                  on_refresh_token=None, on_auto_refresh_changed=None,
                  on_poll_interval_changed=None, on_sessions_view_changed=None,
                  on_token_view_changed=None, on_check_updates=None,
-                 on_idle_backoff_changed=None, on_scoped_view_changed=None) -> None:
+                 on_idle_backoff_changed=None, on_scoped_view_changed=None,
+                 on_providers_changed=None) -> None:
         super().__init__(parent)
         self.setObjectName("settingsPanel")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -1765,6 +1776,7 @@ class SettingsPanel(QWidget):
         self._on_check_updates = on_check_updates
         self._on_idle_backoff_changed = on_idle_backoff_changed
         self._on_scoped_view_changed = on_scoped_view_changed
+        self._on_providers_changed = on_providers_changed
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -2036,6 +2048,40 @@ class SettingsPanel(QWidget):
         self.token_usage_check.setChecked(app_settings.get_show_token_usage())
         self.token_usage_check.toggled.connect(self._on_token_usage_toggled)
         layout.addWidget(self.token_usage_check)
+
+        layout.addSpacing(10)
+        layout.addWidget(QLabel("AI TOOLS", objectName="sectionLabel"))
+        prov_hint = QLabel(
+            "Claude, OpenAI Codex and Google Antigravity each get an equal card "
+            "with their own mascot; switch off any you don't use. Codex is read "
+            "from its local session logs, Antigravity from its running language "
+            "server. Codex pets come from your installed Codex app (or "
+            "~/.codex/pets).",
+            objectName="sectionHint",
+        )
+        prov_hint.setWordWrap(True)
+        layout.addWidget(prov_hint)
+        self.show_claude_check = QCheckBox("Show Claude")
+        self.show_claude_check.setChecked(app_settings.get_show_claude())
+        self.show_claude_check.toggled.connect(self._on_show_claude_toggled)
+        layout.addWidget(self.show_claude_check)
+        self.show_codex_check = QCheckBox("Show Codex")
+        self.show_codex_check.setChecked(app_settings.get_show_codex())
+        self.show_codex_check.toggled.connect(self._on_show_codex_toggled)
+        layout.addWidget(self.show_codex_check)
+        pet_row = QHBoxLayout()
+        pet_row.setContentsMargins(24, 0, 0, 0)
+        pet_row.addWidget(QLabel("Codex pet"))
+        self.codex_pet_combo = _ThemedCombo()
+        self._codex_pet_ids: list[str] = []
+        self._fill_codex_pets()
+        self.codex_pet_combo.currentIndexChanged.connect(self._on_codex_pet_changed)
+        pet_row.addWidget(self.codex_pet_combo, 1)
+        layout.addLayout(pet_row)
+        self.show_ag_check = QCheckBox("Show Antigravity")
+        self.show_ag_check.setChecked(app_settings.get_show_antigravity())
+        self.show_ag_check.toggled.connect(self._on_show_ag_toggled)
+        layout.addWidget(self.show_ag_check)
 
         layout.addSpacing(10)
         layout.addWidget(QLabel("ADDITIONAL LIMITS", objectName="sectionLabel"))
@@ -2339,7 +2385,9 @@ class SettingsPanel(QWidget):
             # URL and gates which release URLs are trusted; that one has to move
             # in the same commit as the rename or update checking breaks.
             f"Clawdmeter  v{app_settings.APP_VERSION}\n"
-            "by Nick Welter (@weltern) & Claude\n"
+            "AGENTMETER fork · github.com/Lukynda0/AGENTMETER\n"
+            "adds OpenAI Codex + Google Antigravity tracking and pets\n\n"
+            "Based on Clawdmeter by Nick Welter (@weltern) & Claude\n"
             "github.com/weltern/Clawdmeter\n\n"
             "MIT licensed · the Clawd mascot is © Anthropic PBC and is "
             "not covered by the MIT license · unofficial, not affiliated "
@@ -2751,6 +2799,42 @@ class SettingsPanel(QWidget):
         app_settings.set_show_subagents(checked)
         if self._on_sessions_view_changed:
             self._on_sessions_view_changed()
+
+    def _fill_codex_pets(self) -> None:
+        self.codex_pet_combo.blockSignals(True)
+        self.codex_pet_combo.clear()
+        pets = codex_pets()
+        self._codex_pet_ids = [p.id for p in pets]
+        for p in pets:
+            self.codex_pet_combo.addItem(p.name)
+        if not pets:
+            self.codex_pet_combo.addItem("No Codex app found")
+        want = app_settings.get_codex_pet()
+        if want in self._codex_pet_ids:
+            self.codex_pet_combo.setCurrentIndex(self._codex_pet_ids.index(want))
+        self.codex_pet_combo.setEnabled(bool(pets))
+        self.codex_pet_combo.blockSignals(False)
+
+    def _on_show_claude_toggled(self, checked: bool) -> None:
+        app_settings.set_show_claude(checked)
+        if self._on_providers_changed:
+            self._on_providers_changed(False)
+
+    def _on_show_codex_toggled(self, checked: bool) -> None:
+        app_settings.set_show_codex(checked)
+        if self._on_providers_changed:
+            self._on_providers_changed(False)
+
+    def _on_show_ag_toggled(self, checked: bool) -> None:
+        app_settings.set_show_antigravity(checked)
+        if self._on_providers_changed:
+            self._on_providers_changed(False)
+
+    def _on_codex_pet_changed(self, idx: int) -> None:
+        if 0 <= idx < len(self._codex_pet_ids):
+            app_settings.set_codex_pet(self._codex_pet_ids[idx])
+            if self._on_providers_changed:
+                self._on_providers_changed(True)
 
     def _on_token_usage_toggled(self, checked: bool) -> None:
         app_settings.set_show_token_usage(checked)
@@ -3294,9 +3378,26 @@ class Dashboard(QMainWindow):
         # sit in a stack the nav rail switches between. `layout` still refers to
         # the dashboard page below, so the existing content code is unchanged.
         self.dashboard_page = QWidget()
-        layout = QVBoxLayout(self.dashboard_page)
-        layout.setContentsMargins(24, 14, 24, 11)
+        page_layout = QVBoxLayout(self.dashboard_page)
+        page_layout.setContentsMargins(24, 14, 24, 11)
+        page_layout.setSpacing(12)
+        self._page_layout = page_layout
+
+        # AGENTMETER: Claude, Codex and Antigravity are equal cards on this page,
+        # each with a header, its mascot/pet and its limits, and each can be
+        # switched off in Settings. `layout` below is the Claude card's.
+        self.claude_card = QWidget()
+        layout = QVBoxLayout(self.claude_card)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
+        claude_head = QHBoxLayout()
+        claude_head.setSpacing(8)
+        claude_head.addWidget(QLabel("CLAUDE", objectName="provName"))
+        claude_head.addStretch(1)
+        self.claude_state = QLabel("", objectName="provState")
+        claude_head.addWidget(self.claude_state)
+        layout.addLayout(claude_head)
+        page_layout.addWidget(self.claude_card, 1)
 
         # Hero mascot for the EMPTY (0-session) state — the single rate-driven
         # mascot that's been the app's face from day one. Wrapped in its own
@@ -3353,6 +3454,11 @@ class Dashboard(QMainWindow):
         self._scoped = scoped_windows.ScopedWindowTracker()
         self._scoped_shown = app_settings.get_scoped_shown()
 
+        # Codex + Antigravity: one row per tool with its pet and limits.
+        self.provider_panel = ProviderPanel(self)
+        self.provider_panel.attach(page_layout)
+        self.claude_card.setVisible(app_settings.get_show_claude())
+
         # Status badge: only visible when nearing/at the rate limit. When
         # hidden it takes zero vertical space so the WEEKLY bar hugs the
         # bottom; when shown the layout grows to fit it.
@@ -3399,6 +3505,7 @@ class Dashboard(QMainWindow):
             on_check_updates=self._check_for_updates_now,
             on_idle_backoff_changed=self._apply_poll_cadence,
             on_scoped_view_changed=self._apply_scoped_view,
+            on_providers_changed=self._on_providers_settings_changed,
         )
         self._pages.addWidget(self.settings_panel)   # index 2 (Settings)
 
@@ -3558,6 +3665,7 @@ class Dashboard(QMainWindow):
         self.mini.expand_requested.connect(
             lambda: self._set_view_mode(self._mini_return_mode))
         self.mini.quit_requested.connect(self._real_quit)
+        self.mini.set_claude_visible(app_settings.get_show_claude())
 
         # Compact mode: a denser list view (one row per session).
         self.compact_view = CompactView()
@@ -3566,6 +3674,7 @@ class Dashboard(QMainWindow):
         self.compact_view.grow_requested.connect(lambda: self._set_view_mode("full"))
         self.compact_view.hide_requested.connect(self._stash_compact)  # to tray
         self.compact_view.quit_requested.connect(self._real_quit)
+        self.compact_view.set_claude_visible(app_settings.get_show_claude())
 
         # Custom limit-reset toast (replaces the native OS notification);
         # clicking it brings the dashboard forward.
@@ -3589,6 +3698,8 @@ class Dashboard(QMainWindow):
         if not self._size_restored:
             self._fit_window_height()
 
+        if not os.environ.get("AGENTMETER_NO_PROVIDERS"):
+            self._start_provider_poller()
         if mock:
             self._start_mock()
         else:
@@ -4174,6 +4285,55 @@ class Dashboard(QMainWindow):
             for w in scoped_windows.shown(self._scoped.windows, self._scoped_shown)
         ]
 
+    def _start_provider_poller(self) -> None:
+        self._provider_poller = ProviderPoller(self)
+        self._provider_poller.snapshots.connect(self._on_provider_snapshots)
+        self._provider_poller.start()
+
+    def _on_provider_snapshots(self, snaps: dict) -> None:
+        self.provider_panel.apply(snaps)
+        self._apply_card_minimums()
+        self._push_provider_rows()
+
+    # Shelf height that always leaves room for a drawable Clawd (MIN_MASCOT)
+    # under the session text, measured on Windows at 100% scaling.
+    _SHELF_MIN_WITH_CARDS = SessionShelf.MIN_MASCOT + 96
+
+    def _apply_card_minimums(self) -> None:
+        """With Codex/Antigravity cards sharing the page, the Claude card's
+        session shelf could be squeezed until its mascots vanished (text only)
+        while the other cards still drew their pets. Reserve room for a mascot
+        so every card shows one; without other cards keep upstream behaviour."""
+        others = any(self.provider_panel._on.values())
+        want = self._SHELF_MIN_WITH_CARDS if others else 0
+        if self.shelf.minimumHeight() != want:
+            self.shelf.setMinimumHeight(want)
+            QTimer.singleShot(0, self.shelf.relayout_tiles)
+
+    def _push_provider_rows(self) -> None:
+        """Codex/Antigravity rows in the compact and mini views when there is no
+        Claude sample to carry them (Claude off or not signed in)."""
+        s = self._last_sample
+        if s is not None and s.ok:
+            return   # the 1s countdown already passes them with Claude's rows
+        items = self.provider_panel.scoped_items()
+        self.mini.set_resets(0, 0, items)
+        cv = getattr(self, "compact_view", None)
+        if cv is not None:
+            if cv.scoped_rows.set_windows(items):
+                cv.scoped_rows.settle()
+
+    def _on_providers_settings_changed(self, pet_changed: bool = False) -> None:
+        if pet_changed:
+            self.provider_panel.reload_pets()
+        claude_on = app_settings.get_show_claude()
+        self.claude_card.setVisible(claude_on)
+        self.mini.set_claude_visible(claude_on)
+        self.compact_view.set_claude_visible(claude_on)
+        self.provider_panel.settings_changed()
+        self._apply_card_minimums()
+        self._push_provider_rows()
+
     def _start_poller(self) -> None:
         self._poller = UsagePoller(interval_seconds=app_settings.get_poll_interval())
         self._poller.sample.connect(self._on_sample)
@@ -4722,6 +4882,8 @@ class Dashboard(QMainWindow):
                 f"\nTokens {fmt_tokens(s.tokens_5h)} (5h) · "
                 f"{fmt_tokens(s.tokens_7d)} (7d)"
             )
+        for line in self.provider_panel.tooltip_lines():
+            text += "\n" + line
         if text != self._last_tooltip:
             self._last_tooltip = text
             self._tray.setToolTip(text)
@@ -5071,7 +5233,7 @@ class Dashboard(QMainWindow):
         self._refresh_reset_lines(s, sr, wr)
         scoped = self._scoped_items(s)
         self._set_full_scoped_rows(scoped)
-        self.mini.set_resets(sr, wr, scoped)
+        self.mini.set_resets(sr, wr, scoped + self.provider_panel.scoped_items())
         self._update_compact_usage(s, sr, wr)
         self._set_tray_tooltip(s.session_pct, sr, s.weekly_pct, wr)
 
@@ -5208,7 +5370,7 @@ class Dashboard(QMainWindow):
         self.mini.update_usage(
             s.session_pct, s.weekly_pct,
             s.session_reset_minutes, s.weekly_reset_minutes,
-            self._scoped_items(s),
+            self._scoped_items(s) + self.provider_panel.scoped_items(),
         )
 
     # The title-bar button cycles forward (full -> compact -> mini -> full);
@@ -5399,13 +5561,15 @@ class Dashboard(QMainWindow):
                             max(0, s.session_reset_minutes - e),
                             max(0, s.weekly_reset_minutes - e),
                             app_settings.get_show_token_usage(),
-                            self._scoped_items(s))
+                            self._scoped_items(s)
+                            + self.provider_panel.scoped_items())
 
     def _update_compact_usage(self, s, sr: int, wr: int) -> None:
         cv = getattr(self, "compact_view", None)
         if cv is not None and cv.isVisible():
             cv.update_usage(s, sr, wr, app_settings.get_show_token_usage(),
-                            self._scoped_items(s))
+                            self._scoped_items(s)
+                            + self.provider_panel.scoped_items())
 
     def _show_window(self) -> None:
         """Bring the app to the front for a tray click / second launch. Restores
@@ -5446,6 +5610,9 @@ class Dashboard(QMainWindow):
             event.ignore()
 
     def _real_quit(self) -> None:
+        if hasattr(self, "_provider_poller"):
+            self._provider_poller.stop()
+            self._provider_poller.wait(4000)
         if hasattr(self, "_poller"):
             self._poller.stop()
             self._poller.wait(2000)

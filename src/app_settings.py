@@ -698,3 +698,49 @@ def set_reset_notify_push_channels(channels) -> None:
         if c in PUSH_PROVIDERS and c not in valid:
             valid.append(c)
     _settings().setValue(KEY_RESET_NOTIFY_PUSH_CHANNELS, ",".join(valid))
+
+
+# --- Other tools (Codex / Antigravity) --------------------------------------
+KEY_SHOW_CLAUDE = "providers/show_claude"
+KEY_SHOW_CODEX = "providers/show_codex"
+KEY_SHOW_ANTIGRAVITY = "providers/show_antigravity"
+KEY_CODEX_PET = "providers/codex_pet"
+
+
+def _get_bool(key: str, default: bool) -> bool:
+    v = _settings().value(key, default)
+    if isinstance(v, str):
+        return v.lower() in ("true", "1", "yes")
+    return bool(v)
+
+
+def get_show_claude() -> bool:
+    return _get_bool(KEY_SHOW_CLAUDE, True)
+
+
+def set_show_claude(on: bool) -> None:
+    _settings().setValue(KEY_SHOW_CLAUDE, bool(on))
+
+
+def get_show_codex() -> bool:
+    return _get_bool(KEY_SHOW_CODEX, True)
+
+
+def set_show_codex(on: bool) -> None:
+    _settings().setValue(KEY_SHOW_CODEX, bool(on))
+
+
+def get_show_antigravity() -> bool:
+    return _get_bool(KEY_SHOW_ANTIGRAVITY, True)
+
+
+def set_show_antigravity(on: bool) -> None:
+    _settings().setValue(KEY_SHOW_ANTIGRAVITY, bool(on))
+
+
+def get_codex_pet() -> str:
+    return str(_settings().value(KEY_CODEX_PET, "codex") or "codex")
+
+
+def set_codex_pet(pet_id: str) -> None:
+    _settings().setValue(KEY_CODEX_PET, str(pet_id))

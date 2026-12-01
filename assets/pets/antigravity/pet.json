@@ -1,0 +1,7 @@
+{
+  "id": "orbi",
+  "displayName": "Orbi",
+  "description": "A little antigravity orb that hovers while it works.",
+  "spriteVersionNumber": 2,
+  "spritesheetPath": "spritesheet.png"
+}
