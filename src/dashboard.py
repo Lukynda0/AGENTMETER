@@ -105,7 +105,9 @@ from session_shelf import (
 import scoped_windows
 from sprite_player import SpritePlayer, assets_root
 from pet_player import codex_pets
-from provider_panel import ProviderPanel, ProviderPoller
+from provider_panel import MockProviderFeed, ProviderPanel, ProviderPoller
+from providers import ProviderAlerts
+import agent_sessions
 from transcript import (
     ACTIVITY_ANIMS,
     ACTIVITY_COLORS,
@@ -2018,8 +2020,9 @@ class SettingsPanel(QWidget):
         layout = disp_layout
         layout.addWidget(QLabel("SESSIONS", objectName="sectionLabel"))
         sessions_hint = QLabel(
-            "Show every active Claude Code session as its own mascot, and the "
-            "child agents a session spins up. Turn off for a single mascot.",
+            "Show every active session (Claude Code, Codex, Antigravity) as its "
+            "own mascot or pet, and the child agents a session spins up. Turn "
+            "off for a single mascot per tool.",
             objectName="sectionHint",
         )
         sessions_hint.setWordWrap(True)
@@ -2039,7 +2042,8 @@ class SettingsPanel(QWidget):
         tokens_hint = QLabel(
             "Show how many tokens you've used — input+output for the 5h/7d "
             "windows beside the bars, with a full per-session breakdown when you "
-            "hover a mascot. Read from your local transcripts, not the API.",
+            "hover a mascot. Read from your local transcripts and Codex session "
+            "logs, not the API (Antigravity keeps no local token counts).",
             objectName="sectionHint",
         )
         tokens_hint.setWordWrap(True)
@@ -3287,6 +3291,23 @@ LANGUAGE_COLORS = {
 _LANG_DEFAULT = "#8a93a3"
 
 
+class _AgentStatsWorker(QThread):
+    """This month's Codex + Antigravity numbers for the Stats page."""
+
+    ready = Signal(object)
+
+    def run(self) -> None:
+        out = {}
+        for key, fn in (("codex", agent_sessions.codex_month_stats),
+                        ("antigravity", agent_sessions.antigravity_month_stats)):
+            try:
+                out[key] = fn()
+            except Exception:
+                import traceback
+                traceback.print_exc()
+        self.ready.emit(out)
+
+
 class _StatsWorker(QThread):
     """Computes the full Stats aggregate off the UI thread (a lifetime transcript
     scan + valuation, cached per file). Emits the aggregate dict when done."""
@@ -3436,8 +3457,17 @@ class Dashboard(QMainWindow):
         group_session.setSpacing(6)
         group_session.addWidget(self.group_label)
         self.session_row, self.session_title, self.session_pct, self.session_bar, self.session_reset = self._build_row("SESSION (5h)")
-        group_session.addLayout(self.session_row)
+        # AGENTMETER: SESSION sits in a row of its own so WEEKLY can join it
+        # side by side when several tool cards share the page (see
+        # _set_bars_side_by_side). With one card it is exactly the old stack.
+        self._sess_line = QHBoxLayout()
+        self._sess_line.setContentsMargins(0, 0, 0, 0)
+        self._sess_line.setSpacing(24)
+        self._sess_line.addLayout(self.session_row, 1)
+        group_session.addLayout(self._sess_line)
         layout.addLayout(group_session)
+        self._claude_layout = layout
+        self._bars_side_by_side = False
         self.weekly_row, self.weekly_title, self.weekly_pct, self.weekly_bar, self.weekly_reset = self._build_row("WEEKLY (7d)")
         layout.addLayout(self.weekly_row)
 
@@ -3507,6 +3537,19 @@ class Dashboard(QMainWindow):
             on_scoped_view_changed=self._apply_scoped_view,
             on_providers_changed=self._on_providers_settings_changed,
         )
+        # Session/subagent/token toggles also drive the Codex/Antigravity cards.
+        _orig_sessions_cb = self.settings_panel._on_sessions_view_changed
+        _orig_tokens_cb = self.settings_panel._on_token_view_changed
+
+        def _sessions_cb():
+            _orig_sessions_cb()
+            self._on_providers_settings_changed(False)
+
+        def _tokens_cb():
+            _orig_tokens_cb()
+            self._on_providers_settings_changed(False)
+        self.settings_panel._on_sessions_view_changed = _sessions_cb
+        self.settings_panel._on_token_view_changed = _tokens_cb
         self._pages.addWidget(self.settings_panel)   # index 2 (Settings)
 
         # Slim icon nav rail down root's left edge. Parented to root (not content)
@@ -3699,7 +3742,10 @@ class Dashboard(QMainWindow):
             self._fit_window_height()
 
         if not os.environ.get("AGENTMETER_NO_PROVIDERS"):
-            self._start_provider_poller()
+            if mock:
+                self._start_mock_providers()
+            else:
+                self._start_provider_poller()
         if mock:
             self._start_mock()
         else:
@@ -3878,8 +3924,121 @@ class Dashboard(QMainWindow):
         self.stat_windows = PercentBars(empty_text="No per-model windows reported")
         viz_card("USAGE WINDOWS", self.stat_windows)
 
+        # AGENTMETER: the same kind of picture for Codex and Antigravity, read
+        # from their local logs (agent_sessions.*_month_stats).
+        self._agent_stat: dict[str, dict] = {}
+        self._agent_stat_box: dict[str, QWidget] = {}
+        for prov, title in (("codex", "CODEX"), ("antigravity", "ANTIGRAVITY")):
+            box = QWidget()
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(0, 10, 0, 0)
+            bl.setSpacing(14)
+            bl.addWidget(QLabel(title, objectName="settingsTitle"))
+            w: dict = {}
+
+            def pair(a, b, _bl=bl):
+                row = QHBoxLayout()
+                row.setSpacing(14)
+                outs = []
+                for lab in (a, b):
+                    f = QFrame(objectName="statCard")
+                    cl = QVBoxLayout(f)
+                    cl.setContentsMargins(16, 14, 16, 16)
+                    cl.setSpacing(3)
+                    cl.addWidget(QLabel(lab, objectName="statLabel"))
+                    big = QLabel("—", objectName="statBig")
+                    cl.addWidget(big)
+                    sub = QLabel("", objectName="sectionHint")
+                    sub.setWordWrap(True)
+                    cl.addWidget(sub)
+                    row.addWidget(f, 1)
+                    outs.append((big, sub))
+                _bl.addLayout(row)
+                return outs
+
+            def card(label, widget, _bl=bl):
+                f = QFrame(objectName="statCard")
+                cl = QVBoxLayout(f)
+                cl.setContentsMargins(16, 14, 16, 14)
+                cl.setSpacing(8)
+                cl.addWidget(QLabel(label, objectName="statLabel"))
+                cl.addWidget(widget)
+                _bl.addWidget(f)
+
+            w["sessions"], w["streak"] = pair("SESSIONS THIS MONTH", "CURRENT STREAK")
+            if prov == "codex":
+                w["tokens"], w["busiest"] = pair("TOKENS THIS MONTH", "BUSIEST DAY")
+                w["models"] = ModelBreakdown(fmt=fmt_tokens)
+                card("TOKENS BY MODEL", w["models"])
+            else:
+                w["tokens"], w["busiest"] = pair("STEPS THIS MONTH", "BUSIEST DAY")
+            w["activity"] = CategoryBars(empty_text="No tool activity yet")
+            card("ACTIVITY MIX", w["activity"])
+            w["heat"] = Heatmap()
+            card("WHEN YOU WORK  ·  LOCAL TIME", w["heat"])
+            box.hide()
+            v.addWidget(box)
+            self._agent_stat[prov] = w
+            self._agent_stat_box[prov] = box
+
         v.addStretch(1)
         return scroll
+
+    def _refresh_agent_stats(self) -> None:
+        worker = getattr(self, "_agent_stats_worker", None)
+        if worker is not None and worker.isRunning():
+            return
+        self._agent_stats_worker = _AgentStatsWorker()
+        self._agent_stats_worker.ready.connect(self._on_agent_stats)
+        self._agent_stats_worker.start()
+
+    def _on_agent_stats(self, res: dict) -> None:
+        self._agent_stats_last = res
+        shown = {"codex": app_settings.get_show_codex(),
+                 "antigravity": app_settings.get_show_antigravity()}
+        for prov, st in res.items():
+            w = self._agent_stat.get(prov)
+            snap = self.provider_panel.snapshot(prov)
+            installed = snap is not None and snap.installed
+            self._agent_stat_box[prov].setVisible(bool(shown.get(prov)) and installed)
+            if not w:
+                continue
+            big, sub = w["sessions"]
+            big.setText(str(st["sessions"]))
+            sub.setText("conversations started or continued" if prov == "antigravity"
+                        else "top-level threads (sub-agents not counted)")
+            cur, best = st["streak"]
+            big, sub = w["streak"]
+            big.setText(f"{cur} day" + ("" if cur == 1 else "s"))
+            sub.setText(f"best ever {best} day" + ("" if best == 1 else "s"))
+            big, sub = w["tokens"]
+            if prov == "codex":
+                big.setText(fmt_tokens(st["tokens"]))
+                sub.setText("fresh input + output (cache reads not counted)")
+                w["models"].set_data(st["models"].most_common(8))
+            else:
+                big.setText(f"{st['steps']:,}")
+                sub.setText("agent steps (Antigravity keeps no local token counts)")
+            big, sub = w["busiest"]
+            bd = st.get("busiest_day")
+            if bd:
+                big.setText(bd[0].strftime("%d %b"))
+                sub.setText((fmt_tokens(bd[1]) + " tokens") if prov == "codex"
+                            else f"{bd[1]:,} steps")
+            else:
+                big.setText("—")
+                sub.setText("")
+            counts = st["activity"]
+            total = sum(counts.values())
+            rows = []
+            if total:
+                for act, n in counts.items():
+                    rows.append((ACTIVITY_LABELS.get(act, str(act).upper()),
+                                 n / total * 100.0,
+                                 ACTIVITY_COLORS.get(act, theme.active().text_muted)))
+                rows.sort(key=lambda r: r[1], reverse=True)
+            w["activity"].set_data(rows)
+            w["heat"].set_data(st["heat"])
 
     def _on_aggregate(self, agg: dict) -> None:
         """Update the Stats trend visuals + recap from a computed aggregate, and
@@ -4285,19 +4444,103 @@ class Dashboard(QMainWindow):
             for w in scoped_windows.shown(self._scoped.windows, self._scoped_shown)
         ]
 
+    def _start_mock_providers(self) -> None:
+        self._provider_alerts = ProviderAlerts()
+        self._provider_poller = MockProviderFeed(self)
+        self._provider_poller.snapshots.connect(self._on_provider_snapshots)
+        self._provider_poller.start()
+        QTimer.singleShot(500, lambda: self._on_agent_stats(
+            self._provider_poller.mock_stats()))
+
     def _start_provider_poller(self) -> None:
+        self._provider_alerts = ProviderAlerts()
         self._provider_poller = ProviderPoller(self)
         self._provider_poller.snapshots.connect(self._on_provider_snapshots)
         self._provider_poller.start()
+        # Codex/Antigravity Stats: shortly after the first snapshot, then every
+        # 10 min like the Claude aggregate.
+        QTimer.singleShot(3000, self._refresh_agent_stats)
+        self._agent_stats_timer = QTimer(self)
+        self._agent_stats_timer.setInterval(600_000)
+        self._agent_stats_timer.timeout.connect(self._refresh_agent_stats)
+        self._agent_stats_timer.start()
 
     def _on_provider_snapshots(self, snaps: dict) -> None:
         self.provider_panel.apply(snaps)
         self._apply_card_minimums()
         self._push_provider_rows()
+        self._refresh_compact_sessions()
+        self._check_provider_alerts(snaps)
+
+    def _check_provider_alerts(self, snaps: dict) -> None:
+        """Approaching / reached / reset alerts for Codex and Antigravity over
+        the same channels and settings as Claude's."""
+        alerts = getattr(self, "_provider_alerts", None)
+        if alerts is None:
+            return
+        shown = {"codex": app_settings.get_show_codex(),
+                 "antigravity": app_settings.get_show_antigravity()}
+        for prov, snap in snaps.items():
+            if not shown.get(prov) or not snap.online:
+                continue
+            events = alerts.observe(
+                snap,
+                enabled=app_settings.get_approaching_enabled(),
+                session_threshold=app_settings.get_approaching_session_pct(),
+                weekly_threshold=app_settings.get_approaching_weekly_pct(),
+                reached_enabled=app_settings.get_overage_alert_enabled(),
+                reset_enabled=app_settings.get_reset_notify(),
+            )
+            if not events:
+                continue
+            tool = "Codex" if prov == "codex" else "Antigravity"
+            kinds = {e.kind for e in events}
+            if "reached" in kinds:
+                title = f"{tool} limit reached"
+            elif "approaching" in kinds:
+                title = f"Approaching {tool} limit"
+            else:
+                title = f"{tool} limit reset"
+            lines = []
+            for e in events:
+                if e.kind == "reached":
+                    lines.append(f"{e.window} reached 100% of its limit.")
+                elif e.kind == "reset":
+                    lines.append(f"{e.window} limit has reset — you can resume.")
+                else:
+                    lines.append(f"{e.window} is at {e.pct}% of your limit.")
+            self._deliver_alert(title, "\n".join(lines))
+
+    def _refresh_compact_sessions(self) -> None:
+        cv = getattr(self, "compact_view", None)
+        if cv is not None and cv.isVisible():
+            cv.set_show_tokens(app_settings.get_show_token_usage())
+            cv.set_sessions(self._compact_states(getattr(self, "_last_view_states", [])))
+
+    def _compact_states(self, claude_states) -> list:
+        """The compact list: Claude's sessions (when Claude is on) followed by
+        the live Codex and Antigravity sessions, each with its own pet."""
+        claude = list(claude_states) if app_settings.get_show_claude() else []
+        return claude + self.provider_panel.compact_sessions()
 
     # Shelf height that always leaves room for a drawable Clawd (MIN_MASCOT)
     # under the session text, measured on Windows at 100% scaling.
-    _SHELF_MIN_WITH_CARDS = SessionShelf.MIN_MASCOT + 96
+    # Shelf height that leaves room for a drawable mascot (MIN_MASCOT) under
+    # the "ACTIVE SESSIONS" header and the session text, measured on Windows.
+    _SHELF_MIN_WITH_CARDS = SessionShelf.MIN_MASCOT + 130
+
+    def _set_bars_side_by_side(self, on: bool) -> None:
+        """Move Claude's WEEKLY bar beside SESSION (on) or back under it."""
+        if on == self._bars_side_by_side:
+            return
+        self._bars_side_by_side = on
+        if on:
+            self._claude_layout.removeItem(self.weekly_row)
+            self._sess_line.addLayout(self.weekly_row, 1)
+        else:
+            self._sess_line.removeItem(self.weekly_row)
+            idx = self._claude_layout.indexOf(self.scoped_rows)
+            self._claude_layout.insertLayout(idx, self.weekly_row)
 
     def _apply_card_minimums(self) -> None:
         """With Codex/Antigravity cards sharing the page, the Claude card's
@@ -4305,6 +4548,15 @@ class Dashboard(QMainWindow):
         while the other cards still drew their pets. Reserve room for a mascot
         so every card shows one; without other cards keep upstream behaviour."""
         others = any(self.provider_panel._on.values())
+        cards = sum(self.provider_panel._on.values()) + int(app_settings.get_show_claude())
+        if others != getattr(self, "_cards_mode", None):
+            self._cards_mode = others
+            self._apply_session_view()      # shelf header vs card-header count
+        # Two or more cards: each card's bars go side by side, so every card
+        # keeps room for its mascots without the window outgrowing the screen.
+        side = cards >= 2
+        self._set_bars_side_by_side(side)
+        self.provider_panel.set_side_by_side(side)
         want = self._SHELF_MIN_WITH_CARDS if others else 0
         if self.shelf.minimumHeight() != want:
             self.shelf.setMinimumHeight(want)
@@ -4333,6 +4585,9 @@ class Dashboard(QMainWindow):
         self.provider_panel.settings_changed()
         self._apply_card_minimums()
         self._push_provider_rows()
+        self._refresh_compact_sessions()
+        if getattr(self, "_agent_stats_last", None):
+            self._on_agent_stats(self._agent_stats_last)
 
     def _start_poller(self) -> None:
         self._poller = UsagePoller(interval_seconds=app_settings.get_poll_interval())
@@ -5260,10 +5515,11 @@ class Dashboard(QMainWindow):
             app_settings.get_show_subagents(),
         )
 
+        self._last_view_states = list(states)
         cv = getattr(self, "compact_view", None)
         if cv is not None and cv.isVisible():
             cv.set_show_tokens(app_settings.get_show_token_usage())
-            cv.set_sessions(states)
+            cv.set_sessions(self._compact_states(states))
 
         if states:
             self._shelf_active = True
@@ -5276,7 +5532,15 @@ class Dashboard(QMainWindow):
             self.group_label.hide()
             self.shelf.show()
             # The "ACTIVE SESSIONS — N" count is only meaningful in multi mode.
-            self.shelf.set_header_visible(app_settings.get_show_multiple_sessions())
+            # With several tool cards the count moves to the card header (like
+            # Codex/Antigravity) so the shelf keeps that height for mascots.
+            cards_mode = any(self.provider_panel._on.values())
+            self.shelf.set_header_visible(app_settings.get_show_multiple_sessions()
+                                          and not cards_mode)
+            live = sum(1 for st in states if not st.is_stale)
+            self.claude_state.setText(
+                (f"{len(states)} sessions · {live} active" if len(states) > 1
+                 else ("working…" if live else "idle")) if cards_mode else "")
             self.shelf.set_show_tokens(app_settings.get_show_token_usage())
             self.shelf.set_sessions(states)
             # The mini widget stays single-mascot, so it follows the focused

@@ -29,6 +29,8 @@ AGENTMETER fork
   * Codex pets are NOT included in this repository or its builds. They are
     read at runtime from the OpenAI Codex app installed on the user's own
     computer (or the user's ~/.codex/pets folder) and remain OpenAI's.
+    The README screenshots in assets/agentmeter/ show the app rendering the
+    Codex app's default pet; that artwork is OpenAI's.
   * Not affiliated with, endorsed by, or sponsored by OpenAI or Google.
     "Codex" and "OpenAI" are trademarks of OpenAI; "Antigravity", "Gemini" and
     "Google" are trademarks of Google LLC; used for identification only.
