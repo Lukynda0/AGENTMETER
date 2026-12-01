@@ -35,6 +35,10 @@ QUOTA_EVERY_S = 30       # Antigravity quota call
 TOKENS_EVERY_S = 60      # Codex 5h/7d token sums
 
 TITLES = {"codex": "CODEX", "antigravity": "ANTIGRAVITY"}
+# Each tool's own colour, used for its card title (fixed across themes, like
+# the activity colours): Claude salmon, Codex blue, Antigravity violet — the
+# three segments of the app icon.
+TOOL_COLORS = {"claude": "#d98f7e", "codex": "#6f8cff", "antigravity": "#a597ff"}
 PROVIDERS = ("codex", "antigravity")
 
 
@@ -186,6 +190,7 @@ class ProviderRow(QWidget):
         head = QHBoxLayout()
         head.setSpacing(8)
         self.name = QLabel(TITLES.get(provider, provider.upper()), objectName="provName")
+        self.name.setStyleSheet(f"color: {TOOL_COLORS.get(provider, '')};")
         self.state = QLabel("", objectName="provState")
         head.addWidget(self.name)
         head.addStretch(1)

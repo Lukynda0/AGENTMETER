@@ -8,7 +8,7 @@ from PySide6.QtCore import QSettings
 
 ORG = "Clawdmeter"
 APP = "Clawdmeter"
-APP_VERSION = "3.2.1"
+APP_VERSION = "3.3.0"
 
 KEY_CRED_PATH = "credentials/path"
 KEY_ALWAYS_ON_TOP = "window/always_on_top"
@@ -205,7 +205,7 @@ def get_theme() -> str:
     """Saved appearance-theme name (defaults to the default preset). Validated
     against the catalogue at apply time, so an unknown/removed name falls back
     to the default rather than erroring."""
-    return str(_settings().value(KEY_THEME, "Midnight Salmon"))
+    return str(_settings().value(KEY_THEME, "Agentmeter"))
 
 
 def set_theme(name: str) -> None:

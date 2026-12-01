@@ -16,7 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SHORTCUT_NAME = "Clawdmeter.lnk"
+SHORTCUT_NAME = "AGENTMETER.lnk"
+# Shortcut names of earlier builds; migrate_legacy() replaces them.
+LEGACY_SHORTCUT_NAMES = ("Clawdmeter.lnk",)
 
 
 def is_supported() -> bool:
@@ -69,7 +71,7 @@ def create_shortcut() -> tuple[bool, str]:
         f"$s.TargetPath = '{_ps_quote(str(target))}'; "
         f"$s.WorkingDirectory = '{_ps_quote(str(target.parent))}'; "
         f"$s.IconLocation = '{_ps_quote(str(target))}'; "
-        f"$s.Description = 'AGENTMETER - Claude Code usage dashboard'; "
+        f"$s.Description = 'AGENTMETER - Claude Code, Codex and Antigravity usage'; "
         f"$s.Save()"
     )
     try:
@@ -89,6 +91,24 @@ def create_shortcut() -> tuple[bool, str]:
     if not sc.exists():
         return False, "Shortcut file not found after creation"
     return True, str(sc)
+
+
+def migrate_legacy() -> bool:
+    """Frozen Windows builds: swap an old-name Start-menu shortcut for ours."""
+    if not is_supported() or not getattr(sys, "frozen", False) or has_shortcut():
+        return False
+    found = False
+    for old in LEGACY_SHORTCUT_NAMES:
+        p = _start_menu_dir() / old
+        if p.exists():
+            try:
+                p.unlink()
+                found = True
+            except OSError:
+                pass
+    if found:
+        create_shortcut()
+    return found
 
 
 def remove_shortcut() -> tuple[bool, str]:

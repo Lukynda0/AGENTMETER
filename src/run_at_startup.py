@@ -49,7 +49,9 @@ except ImportError:  # pragma: no cover - non-Windows safety net
     winreg = None  # type: ignore[assignment]
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "Clawdmeter"
+VALUE_NAME = "AGENTMETER"
+# Names earlier builds registered under; migrate_legacy() moves them over.
+LEGACY_VALUE_NAMES = ("Clawdmeter",)
 
 # Passed on the registered command line; main.py reads it to start hidden.
 STARTUP_FLAG = "--startup"
@@ -478,6 +480,30 @@ def disable() -> tuple[bool, str]:
             return True, ""
         return False, f"Could not remove the startup entry: {exc}"
     return True, ""
+
+
+def migrate_legacy() -> bool:
+    """Windows, frozen builds only: if a startup entry exists under an old
+    name (``Clawdmeter``) and none under ours yet, replace it with ours, so a
+    user who had autostart on keeps it — for this app, not the old exe.
+    Returns True when it migrated."""
+    if _is_linux() or _is_macos() or winreg is None or not getattr(sys, "frozen", False):
+        return False
+    if is_enabled():
+        return False
+    found = False
+    for old in LEGACY_VALUE_NAMES:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0,
+                                winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:
+                winreg.QueryValueEx(key, old)
+                winreg.DeleteValue(key, old)
+                found = True
+        except OSError:
+            continue
+    if found:
+        enable()
+    return found
 
 
 def sync_if_enabled() -> None:

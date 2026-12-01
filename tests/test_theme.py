@@ -37,7 +37,7 @@ def test_default_output_carries_the_shipped_colours():
 
 
 def test_active_is_the_default_for_now():
-    assert theme.active() is MIDNIGHT_SALMON
+    assert theme.active() is theme.DEFAULT_PALETTE is theme.AGENTMETER
 
 
 def test_every_qss_field_is_a_real_palette_attribute():
@@ -109,13 +109,13 @@ def test_unknown_theme_falls_back_to_default():
     try:
         theme.set_active("No Such Theme")
         assert theme.active_name() == theme.DEFAULT_NAME
-        assert theme.active() is MIDNIGHT_SALMON
+        assert theme.active() is theme.DEFAULT_PALETTE
     finally:
         theme.set_active(theme.DEFAULT_NAME)
 
 
 def test_get_unknown_returns_default():
-    assert theme.get("nope") is MIDNIGHT_SALMON
+    assert theme.get("nope") is theme.DEFAULT_PALETTE
 
 
 def test_light_presets_are_light_and_darks_are_dark():

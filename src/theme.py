@@ -277,10 +277,35 @@ RIPTIDE_LIGHT = Palette(
 )
 
 
+# AGENTMETER — the fork's own look: deep indigo night with a violet accent
+# (the gauge colour of the app icon). Default for new installs.
+AGENTMETER = Palette(
+    bg="#0d1020", bg_deep="#090b17", bg_deepest="#080a14",
+    surface="#1c2136", surface_dim="#151a2b", surface_sunken="#22283f",
+    border="#313a57", border_dim="#4a5378",
+    text="#e8eaf6", text_dim="#a4abc8", text_muted="#7f87a8",
+    accent="#8b7cff", accent_hover="#a597ff",
+    warn="#f5b83d", danger="#ef4444", danger_strong="#c62f3a", positive="#34d3b0",
+    idle="#69718f",
+)
+
+# AGENTMETER Light — lavender-grey paper with a deep violet accent.
+AGENTMETER_LIGHT = Palette(
+    bg="#eceef7", bg_deep="#e3e6f2", bg_deepest="#dbdfee",
+    surface="#dfe2ef", surface_dim="#d5d9e8", surface_sunken="#c6cbdf",
+    border="#c1c6db", border_dim="#9aa1bd",
+    text="#161a2e", text_dim="#434a68", text_muted="#545b7c",
+    accent="#5b4be0", accent_hover="#4637c9",
+    warn="#8f5200", danger="#bb1c1c", danger_strong="#a51717", positive="#0d7259",
+    idle="#5f6788",
+)
+
+
 # Ordered catalogue. First entry is the default. To reorder or add a preset,
 # edit this dict — the Appearance picker and persistence read it directly.
 PRESETS = {
     # Dark
+    "Agentmeter": AGENTMETER,
     "Midnight Salmon": MIDNIGHT_SALMON,
     "Obsidian": OBSIDIAN,
     "High Contrast": HIGH_CONTRAST,
@@ -291,6 +316,7 @@ PRESETS = {
     "Amber CRT": AMBER_CRT,
     "Riptide": RIPTIDE,
     # Light
+    "Agentmeter Light": AGENTMETER_LIGHT,
     "Daybreak": DAYBREAK,
     "Sepia": SEPIA,
     "Solarized Light": SOLARIZED_LIGHT,
@@ -299,14 +325,16 @@ PRESETS = {
     "High Contrast Light": HIGH_CONTRAST_LIGHT,
     "Riptide Light": RIPTIDE_LIGHT,
 }
-DEFAULT_NAME = "Midnight Salmon"
+DEFAULT_NAME = "Agentmeter"
+# The palette used when a name is unknown (and before any is chosen).
+DEFAULT_PALETTE = AGENTMETER
 
 # "Follow System" is a selection, not a palette: it tracks the OS light/dark
 # scheme and resolves to one of these two presets. The app reads the OS scheme
 # (Qt styleHints) and calls apply_selection() with the result.
 SYSTEM = "Follow System"
-SYSTEM_DARK = "Midnight Salmon"   # default dark target
-SYSTEM_LIGHT = "Daybreak"         # default light target
+SYSTEM_DARK = "Agentmeter"         # default dark target
+SYSTEM_LIGHT = "Agentmeter Light"  # default light target
 # User-selectable targets (persisted by the app); default to the constants.
 _sys_dark = SYSTEM_DARK
 _sys_light = SYSTEM_LIGHT
@@ -494,7 +522,7 @@ def _resolve(name: str) -> Palette:
     names fall back to the default."""
     if name == CUSTOM:
         return custom_palette()
-    return PRESETS.get(name, MIDNIGHT_SALMON)
+    return PRESETS.get(name, DEFAULT_PALETTE)
 
 
 _THEME_FORMAT = 1
@@ -547,7 +575,7 @@ def parse_custom(text: str) -> "dict | None":
 # concrete palette in force (SYSTEM resolved against the OS scheme by the caller).
 _selected = DEFAULT_NAME
 _active_name = DEFAULT_NAME
-_active_palette = MIDNIGHT_SALMON
+_active_palette = DEFAULT_PALETTE
 
 
 def names() -> list:
@@ -578,7 +606,7 @@ def apply_selection(selected_name: str, concrete_name: str) -> Palette:
 
 def get(name: str) -> Palette:
     """The palette for `name`, or the default if unknown."""
-    return PRESETS.get(name, MIDNIGHT_SALMON)
+    return PRESETS.get(name, DEFAULT_PALETTE)
 
 
 def active_name() -> str:
@@ -598,7 +626,7 @@ def set_active(name: str) -> Palette:
         _active_palette = PRESETS[name]
     else:
         _active_name = _selected = DEFAULT_NAME
-        _active_palette = MIDNIGHT_SALMON
+        _active_palette = DEFAULT_PALETTE
     return _active_palette
 
 

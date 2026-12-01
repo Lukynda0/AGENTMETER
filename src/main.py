@@ -149,6 +149,15 @@ def main() -> int:
         apply_theme(theme.DEFAULT_NAME)
 
     win = Dashboard(mock=mock)
+    if sys.platform == "win32" and not mock:
+        # Renamed from Clawdmeter: carry an old autostart entry / Start-menu
+        # shortcut over to this app (frozen builds only; no-ops otherwise).
+        try:
+            run_at_startup.migrate_legacy()
+            import start_menu
+            start_menu.migrate_legacy()
+        except Exception:
+            pass
 
     def _begin(startup: bool) -> None:
         """Show the window, or stay in the tray for a sign-in launch."""
