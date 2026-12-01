@@ -62,6 +62,10 @@ class ProviderSnapshot:
     active_sessions: int = 0
     note: str = ""                      # short status text when not online
     timestamp: float = field(default_factory=time.time)
+    # Filled by provider_panel.ProviderPoller (agent_sessions.py):
+    sessions: list = field(default_factory=list)   # TranscriptState per live session
+    tokens_5h: int | None = None        # work tokens in the last 5h (None = unknown)
+    tokens_7d: int | None = None
 
     def activity(self, now: float | None = None) -> str:
         """'working' | 'idle' | 'sleep' | 'off'."""
@@ -386,3 +390,78 @@ class AntigravityReader:
         snap.online = True
         self._last_ok = snap
         return snap
+
+
+# --------------------------------------------------------------------------
+# Limit alerts (Qt-free; the dashboard delivers them over the user's channels)
+# --------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ProviderAlert:
+    provider: str      # "codex" | "antigravity"
+    window: str        # "Session (5h)", "Gemini", ...
+    kind: str          # "approaching" | "reached" | "reset"
+    pct: int
+
+
+class ProviderAlerts:
+    """Edge-triggered alerts for the Codex/Antigravity windows, with the same
+    rules as the Claude ones (approaching_notify / reset_notify):
+
+    * **approaching** — usage crosses the user's threshold upward (the weekly
+      threshold for weekly windows, the session one for the rest);
+    * **reached** — usage hits 100% (Codex / Antigravity stop that model, there
+      are no paid overage credits to switch to, so it is not called overage);
+    * **reset** — a window that was at or above the reset threshold drops back
+      by at least ``drop`` points (or rolls over to a fresh window).
+
+    Each window primes silently the first time it is seen, so launching above
+    a threshold doesn't nag, and re-arms once usage falls ``margin`` below.
+    """
+
+    def __init__(self, margin: int = 5, reset_threshold: int = 75, drop: int = 5) -> None:
+        self._margin = margin
+        self._reset_threshold = reset_threshold
+        self._drop = drop
+        self._warned: dict[tuple[str, str], bool] = {}
+        self._prev: dict[str, int] = {}
+
+    @staticmethod
+    def _pretty(label: str) -> str:
+        return {"SESSION (5h)": "Session (5h)", "WEEKLY (7d)": "Weekly (7d)"}.get(
+            label, label.title())
+
+    def observe(self, snap: ProviderSnapshot, *, enabled: bool, session_threshold: int,
+                weekly_threshold: int, reached_enabled: bool = True,
+                reset_enabled: bool = True) -> list[ProviderAlert]:
+        if not snap.windows:
+            return []
+        events: list[ProviderAlert] = []
+        for w in snap.windows:
+            axis = f"{snap.provider}:{w.label}"
+            pct = int(w.used_pct)
+            thr = int(weekly_threshold if "WEEK" in w.label else session_threshold)
+            name = self._pretty(w.label)
+            prev = self._prev.get(axis)
+            self._prev[axis] = pct
+            if (axis, "thr") not in self._warned:
+                self._warned[(axis, "thr")] = pct >= thr
+                self._warned[(axis, "full")] = pct >= 100
+                continue
+            if reset_enabled and prev is not None and prev >= self._reset_threshold \
+                    and (prev - pct >= self._drop or (w.fresh and pct == 0)):
+                events.append(ProviderAlert(snap.provider, name, "reset", pct))
+            if pct < thr - self._margin:
+                self._warned[(axis, "thr")] = False
+            if pct < 100 - self._margin:
+                self._warned[(axis, "full")] = False
+            if not enabled:
+                continue
+            if thr <= pct < 100 and not self._warned[(axis, "thr")]:
+                self._warned[(axis, "thr")] = True
+                events.append(ProviderAlert(snap.provider, name, "approaching", pct))
+            if reached_enabled and pct >= 100 and not self._warned[(axis, "full")]:
+                self._warned[(axis, "full")] = True
+                self._warned[(axis, "thr")] = True
+                events.append(ProviderAlert(snap.provider, name, "reached", pct))
+        return events

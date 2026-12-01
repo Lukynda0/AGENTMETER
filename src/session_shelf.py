@@ -167,6 +167,17 @@ _LABEL_MIN_W = 150
 
 # Child-mascot (subagent) sizing.
 AGENT_SPRITE = 38
+
+# AGENTMETER: provider -> factory(size=..., scale_to_fit=..., min_size=...)
+# returning a sprite-like widget (pet_player.PetSprite). Sessions whose state
+# carries ``provider`` ("codex" / "antigravity") get that tool's pet instead of
+# Clawd; Claude sessions have no provider and keep SpritePlayer.
+SPRITE_FACTORIES: dict = {}
+
+
+def make_sprite(provider, **kw):
+    factory = SPRITE_FACTORIES.get(provider) if provider else None
+    return factory(**kw) if factory else SpritePlayer(**kw)
 # Column spacing above the agents row (matches the tile's QVBoxLayout spacing).
 AGENTS_ROW_SPACING = 4
 
@@ -570,13 +581,13 @@ class AgentMascot(QWidget):
     """A small child mascot for one subagent: a mini sprite with an activity glow
     (no label — the tooltip names its activity/tool)."""
 
-    def __init__(self, agent_id: str, parent=None) -> None:
+    def __init__(self, agent_id: str, parent=None, provider=None) -> None:
         super().__init__(parent)
         self._agent_id = agent_id
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        self.sprite = SpritePlayer(size=AGENT_SPRITE)
+        self.sprite = make_sprite(provider, size=AGENT_SPRITE)
         self._glow = QGraphicsDropShadowEffect(self)
         self._glow.setBlurRadius(16)
         self._glow.setOffset(0, 0)
@@ -620,8 +631,10 @@ class SessionTile(QWidget):
     # color changes (warm/active accent when live, dim grey when idle).
     _DOT = "●"
 
-    def __init__(self, session_id: str, sprite_size: int = 120, parent=None) -> None:
+    def __init__(self, session_id: str, sprite_size: int = 120, parent=None,
+                 provider=None) -> None:
         super().__init__(parent)
+        self._provider = provider
         self.setObjectName("sessionTile")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self._session_id = session_id
@@ -655,8 +668,8 @@ class SessionTile(QWidget):
         # LAYOUT outcome instead of a special case — when the shelf runs out of
         # room the sprite shrinks away and the name / activity / status rows,
         # which have real minimums of their own, are what survive.
-        self.sprite = SpritePlayer(size=sprite_size, scale_to_fit=True,
-                                   min_size=0)
+        self.sprite = make_sprite(provider, size=sprite_size, scale_to_fit=True,
+                                  min_size=0)
         # The drop shadow is the colored "glow" behind the mascot. Offset 0 so
         # it haloes evenly; the color is swapped per activity in update_state.
         self._glow = QGraphicsDropShadowEffect(self)
@@ -758,7 +771,7 @@ class SessionTile(QWidget):
         for aid, agent in incoming.items():
             m = self._agents.get(aid)
             if m is None:
-                m = AgentMascot(aid, parent=self._agents_box)
+                m = AgentMascot(aid, parent=self._agents_box, provider=self._provider)
                 self._agents[aid] = m
                 self._agents_row.addWidget(m, 0, Qt.AlignVCenter)
             m.update_state(agent)
@@ -1117,7 +1130,8 @@ class SessionShelf(QWidget):
             if tile is None:
                 tile = self._resurrect(sid)  # a session that reappeared mid-leave
                 if tile is None:
-                    tile = SessionTile(sid, sprite_size=size, parent=self._row_widget)
+                    tile = SessionTile(sid, sprite_size=size, parent=self._row_widget,
+                                       provider=getattr(state, "provider", None))
                     tile._show_tokens = self._show_tokens
                     self._tiles[sid] = tile
                     self._insert_live(tile, index)
@@ -1518,8 +1532,9 @@ class CompactRow(QWidget):
 
     _DOT = "●"
 
-    def __init__(self, session_id: str, parent=None) -> None:
+    def __init__(self, session_id: str, parent=None, provider=None) -> None:
         super().__init__(parent)
+        self._provider = provider
         self.setObjectName("compactRow")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self._sid = session_id
@@ -1529,7 +1544,7 @@ class CompactRow(QWidget):
         h.setContentsMargins(10, 5, 10, 5)
         h.setSpacing(9)
 
-        self.sprite = SpritePlayer(size=COMPACT_MASCOT)
+        self.sprite = make_sprite(provider, size=COMPACT_MASCOT)
         self._glow = QGraphicsDropShadowEffect(self)
         self._glow.setBlurRadius(14)
         self._glow.setOffset(0, 0)
@@ -1858,7 +1873,8 @@ class CompactView(QWidget):
             for index, sid in enumerate(new_order):
                 row = self._rows.get(sid)
                 if row is None:
-                    row = CompactRow(sid, parent=self._list_widget)
+                    row = CompactRow(sid, parent=self._list_widget,
+                                     provider=getattr(incoming[sid], "provider", None))
                     row.set_show_tokens(self._show_tokens)
                 self._list.insertWidget(index, row)
                 row.show()

@@ -123,9 +123,11 @@ class ModelBreakdown(QWidget):
     _LABEL_W = 104
     _VALUE_W = 72
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, fmt=None) -> None:
         super().__init__(parent)
         self._rows: list = []
+        # AGENTMETER: Codex "tokens by model" reuses this with a token format.
+        self._fmt = fmt or (lambda v: f"${v:,.0f}")
         self.setFixedHeight(self._ROW_H)
 
     def set_data(self, rows: list) -> None:
@@ -155,7 +157,7 @@ class ModelBreakdown(QWidget):
             p.fillRect(QRectF(self._LABEL_W, cy - 5, bw, 10), _ACCENT)
             p.setPen(_TEXT)
             p.drawText(QRectF(w - self._VALUE_W, y, self._VALUE_W, self._ROW_H),
-                       Qt.AlignVCenter | Qt.AlignRight, f"${value:,.0f}")
+                       Qt.AlignVCenter | Qt.AlignRight, self._fmt(value))
         p.end()
 
 

@@ -437,3 +437,64 @@ class PetPlayer(QWidget):
         target = QRect((self.width() - side) // 2, (self.height() - side) // 2, side, side)
         p.drawPixmap(target, pm, self._atlas.crop)
         p.end()
+
+
+# --------------------------------------------------------------------------
+# Shelf adapter
+# --------------------------------------------------------------------------
+
+# Claude activity (transcript.Activity value) -> pet animation row.
+ACTIVITY_TO_STATE = {
+    "idle": "idle",
+    "coding": "running",
+    "reading": "review",
+    "searching": "running-right",
+    "planning": "waving",
+    "integrating": "running-left",
+    "thinking": "waiting",
+}
+
+
+class PetSprite(PetPlayer):
+    """A pet that can stand in for ``SpritePlayer`` on the session shelf, the
+    compact list and the subagent row: same constructor shape and the methods
+    those widgets call (``set_anims``, ``set_size``, ``stop``, ``resume``)."""
+
+    def __init__(self, source: PetSource | None, size: int = 120, parent=None, *,
+                 scale_to_fit: bool = False, min_size: int = 0) -> None:
+        super().__init__(size, parent, scale_to_fit=scale_to_fit,
+                         min_size=min_size, max_size=260)
+        self._size = size
+        self._scale = scale_to_fit
+        self._key: str | None = None
+        self.set_source(source)
+
+    def set_anims(self, key: str, names=None) -> None:
+        if key == self._key:
+            return
+        self._key = key
+        activity = key.rsplit(":", 1)[-1]
+        self.set_dimmed(activity == "idle")
+        self.set_state(ACTIVITY_TO_STATE.get(activity, "idle"))
+
+    def set_size(self, px: int) -> None:
+        self._size = px
+        if self._scale:
+            self.updateGeometry()
+        else:
+            self.setFixedSize(px, px)
+        self.update()
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._size, self._size)
+
+    def stop(self) -> None:
+        self._timer.stop()
+        self._look_timer.stop()
+
+    def resume(self) -> None:
+        self._look_timer.start()
+        self._apply_row()
+
+    def _render_size(self) -> int:
+        return min(self.width(), self.height())
