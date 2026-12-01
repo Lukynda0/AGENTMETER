@@ -58,11 +58,17 @@ def _reset_text(w, now: float) -> str:
     mins = w.reset_minutes(now)
     if mins is not None:
         return f"resets in {format_minutes(mins)}"
-    return "reset · new window starts on next use" if w.fresh else "reset time not reported"
+    if w.fresh:
+        return "reset · new window starts on next use"
+    if w.used_pct == 0:
+        return "not used yet"
+    return "reset time not reported"
 
 
 def _short(label: str) -> str:
-    return {"SESSION (5h)": "5h", "WEEKLY (7d)": "week"}.get(label, label.title())
+    """'SESSION (5h)' -> '5h', 'GEMINI · WEEKLY (7d)' -> 'Gemini week'."""
+    s = label.replace(" · ", " ").replace("SESSION (5h)", "5h").replace("WEEKLY (7d)", "week")
+    return " ".join(w if w in ("5h", "week") else w.title() for w in s.split())
 
 
 # --------------------------------------------------------------------------
@@ -184,9 +190,25 @@ class ProviderRow(QWidget):
         self._prev_activity: str | None = None
         self._celebrate_until = 0.0
 
-        col = QVBoxLayout(self)
+        # Two parts, like the Claude card, so the side-by-side layout can put
+        # the agents (header + pets) in a column and the limits further down.
+        self._card_layout = QVBoxLayout(self)
+        self._card_layout.setContentsMargins(0, 0, 0, 0)
+        self._card_layout.setSpacing(12)
+        self.agents_w = QWidget()
+        col = QVBoxLayout(self.agents_w)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(12)
+        self.limits_w = QWidget()
+        lcol = QVBoxLayout(self.limits_w)
+        lcol.setContentsMargins(0, 0, 0, 0)
+        lcol.setSpacing(12)
+        self._card_layout.addWidget(self.agents_w, 1)
+        self._card_layout.addWidget(self.limits_w, 0)
+        self.limits_title = QLabel(TITLES.get(provider, provider.upper()), objectName="provName")
+        self.limits_title.setStyleSheet(f"color: {TOOL_COLORS.get(provider, '')};")
+        self.limits_title.hide()
+        lcol.addWidget(self.limits_title)
         head = QHBoxLayout()
         head.setSpacing(8)
         self.name = QLabel(TITLES.get(provider, provider.upper()), objectName="provName")
@@ -211,13 +233,19 @@ class ProviderRow(QWidget):
         self._bars_box.setHorizontalSpacing(24)
         self._bars_box.setVerticalSpacing(12)
         self._side = False
-        col.addLayout(self._bars_box)
+        lcol.addLayout(self._bars_box)
         self.note = QLabel("", objectName="reset")
         self.note.setWordWrap(True)
         self.note.hide()
-        col.addWidget(self.note)
+        lcol.addWidget(self.note)
         self._bars: list[tuple[QLabel, QLabel, UsageBar, QLabel, QWidget]] = []
         self.reload_pet()
+
+    def restore_parts(self) -> None:
+        """Back to one card: agents over limits inside this widget."""
+        self._card_layout.insertWidget(0, self.agents_w, 1)
+        self._card_layout.addWidget(self.limits_w, 0)
+        self.limits_title.hide()
 
     # -- pet ---------------------------------------------------------------
     def reload_pet(self) -> None:
@@ -400,6 +428,12 @@ class ProviderPanel(QObject):
         for row in self.rows.values():
             row.set_side_by_side(on)
 
+    def set_columns(self, on: bool) -> None:
+        self._columns = on
+        for row in self.rows.values():
+            row.limits_title.setVisible(on)
+        self._refresh_visibility()
+
     def snapshot(self, p: str) -> ProviderSnapshot | None:
         return self._snaps.get(p)
 
@@ -418,9 +452,12 @@ class ProviderPanel(QObject):
             snap = self._snaps.get(p)
             on = bool(shown.get(p)) and snap is not None and snap.installed
             self._on[p] = on
-            row.setVisible(on)
+            columns = getattr(self, "_columns", False)
+            row.setVisible(on and not columns)
+            row.agents_w.setVisible(on)
+            row.limits_w.setVisible(on)
             if p in self._dividers:
-                self._dividers[p].setVisible(on and above)
+                self._dividers[p].setVisible(on and above and not columns)
             above = above or on
 
     def settings_changed(self) -> None:
@@ -552,8 +589,10 @@ class MockProviderFeed(QObject):
         codex.tokens_5h, codex.tokens_7d = 1_240_000, 8_900_000
         ag = ProviderSnapshot("antigravity", installed=True, online=True,
                               plan="Google AI Pro", last_activity=now - 1, timestamp=now)
-        ag.windows = [ProviderWindow("GEMINI", 22 + ph % 4, now + 4 * 3600),
-                      ProviderWindow("CLAUDE", 8, now + 4 * 3600 + 3000)]
+        ag.windows = [ProviderWindow("GEMINI · SESSION (5h)", 22 + ph % 4, now + 4 * 3600),
+                      ProviderWindow("GEMINI · WEEKLY (7d)", 6, now + 6 * 86400 + 16 * 3600),
+                      ProviderWindow("CLAUDE + GPT · SESSION (5h)", 8, now + 4 * 3600 + 3000),
+                      ProviderWindow("CLAUDE + GPT · WEEKLY (7d)", 3, now + 5 * 86400)]
         ag.sessions = [self._state("antigravity", 0, *self._AG[0], cyc[(ph + 4) % 6],
                                    agents=1)]
         self.snapshots.emit({"codex": codex, "antigravity": ag})

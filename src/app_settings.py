@@ -6,9 +6,15 @@ import json
 
 from PySide6.QtCore import QSettings
 
-ORG = "Clawdmeter"
-APP = "Clawdmeter"
-APP_VERSION = "3.3.0"
+# AGENTMETER keeps its own settings (HKCU\Software\AGENTMETER on Windows),
+# separate from Clawdmeter's. migrate_from_clawdmeter() copies Clawdmeter's
+# settings over once, on the first launch.
+ORG = "AGENTMETER"
+APP = "AGENTMETER"
+LEGACY_ORG = "Clawdmeter"
+LEGACY_APP = "Clawdmeter"
+KEY_MIGRATED = "agentmeter/migrated_from_clawdmeter"
+APP_VERSION = "3.4.0"
 
 KEY_CRED_PATH = "credentials/path"
 KEY_ALWAYS_ON_TOP = "window/always_on_top"
@@ -89,6 +95,49 @@ APPROACHING_WEEKLY_DEFAULT = 80   # 7d is the scarce window — warn earlier
 
 def _settings() -> QSettings:
     return QSettings(ORG, APP)
+
+
+# Clawdmeter keys not carried over: update bookkeeping refers to Clawdmeter's
+# own releases (a skipped upstream version must not hide an AGENTMETER one).
+_NOT_MIGRATED_PREFIXES = ("updates/",)
+
+
+def migrate_from_clawdmeter(legacy: QSettings | None = None) -> int:
+    """Copy Clawdmeter's settings into AGENTMETER's store, once.
+
+    Only keys AGENTMETER doesn't have yet are copied, and a flag makes this run
+    a single time — after that the two apps' settings are independent.
+    Returns how many keys were copied."""
+    new = _settings()
+    done = new.value(KEY_MIGRATED, False)
+    if done is True or str(done).lower() in ("true", "1"):
+        return 0
+    old = legacy if legacy is not None else QSettings(LEGACY_ORG, LEGACY_APP)
+    copied = 0
+    for key in old.allKeys():
+        if key.startswith(_NOT_MIGRATED_PREFIXES) or new.contains(key):
+            continue
+        new.setValue(key, old.value(key))
+        copied += 1
+    new.setValue(KEY_MIGRATED, True)
+    new.sync()
+    return copied
+
+
+def migrate_data_dir(old_dir: str, new_dir: str) -> bool:
+    """Copy Clawdmeter's data folder (usage history, custom themes, pricing
+    cache) to AGENTMETER's, once: only when AGENTMETER has none yet."""
+    import os
+    import shutil
+    if not old_dir or not new_dir or os.path.normcase(old_dir) == os.path.normcase(new_dir):
+        return False
+    if os.path.exists(new_dir) or not os.path.isdir(old_dir):
+        return False
+    try:
+        shutil.copytree(old_dir, new_dir)
+        return True
+    except OSError:
+        return False
 
 
 def get_credentials_override() -> str:
@@ -720,6 +769,20 @@ def get_show_claude() -> bool:
 
 def set_show_claude(on: bool) -> None:
     _settings().setValue(KEY_SHOW_CLAUDE, bool(on))
+
+
+KEY_LAYOUT_MODE = "providers/layout_mode"
+
+
+def get_layout_mode() -> str:
+    """"cards" (one tool under another) or "columns" (agents side by side,
+    limits below)."""
+    v = str(_settings().value(KEY_LAYOUT_MODE, "cards") or "cards")
+    return v if v in ("cards", "columns") else "cards"
+
+
+def set_layout_mode(mode: str) -> None:
+    _settings().setValue(KEY_LAYOUT_MODE, mode if mode in ("cards", "columns") else "cards")
 
 
 def get_show_codex() -> bool:

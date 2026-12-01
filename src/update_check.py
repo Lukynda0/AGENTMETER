@@ -28,7 +28,7 @@ from PySide6.QtCore import QThread, Signal
 
 import app_settings
 
-# AGENTMETER fork: updates come from the fork, not upstream (an upstream
+# AGENTMETER: updates come from this repository, not Clawdmeter's (a Clawdmeter
 # release would replace this build and drop Codex/Antigravity tracking).
 REPO = "Lukynda0/AGENTMETER"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"

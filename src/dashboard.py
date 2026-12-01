@@ -2134,6 +2134,19 @@ class SettingsPanel(QWidget):
         self.show_ag_check.setChecked(app_settings.get_show_antigravity())
         self.show_ag_check.toggled.connect(self._on_show_ag_toggled)
         layout.addWidget(self.show_ag_check)
+        layout_row = QHBoxLayout()
+        layout_row.addWidget(QLabel("Layout"))
+        self.layout_combo = _ThemedCombo()
+        self._layout_modes = [("cards", "Cards — one tool under another"),
+                              ("columns", "Agents side by side, limits below")]
+        for _key, _label in self._layout_modes:
+            self.layout_combo.addItem(_label)
+        _cur = app_settings.get_layout_mode()
+        self.layout_combo.setCurrentIndex(
+            next((i for i, (k, _) in enumerate(self._layout_modes) if k == _cur), 0))
+        self.layout_combo.currentIndexChanged.connect(self._on_layout_changed)
+        layout_row.addWidget(self.layout_combo, 1)
+        layout.addLayout(layout_row)
 
         layout.addSpacing(10)
         layout.addWidget(QLabel("ADDITIONAL LIMITS", objectName="sectionLabel"))
@@ -2437,9 +2450,9 @@ class SettingsPanel(QWidget):
             # URL and gates which release URLs are trusted; that one has to move
             # in the same commit as the rename or update checking breaks.
             f"AGENTMETER  v{app_settings.APP_VERSION}\n"
-            "AGENTMETER fork · github.com/Lukynda0/AGENTMETER\n"
-            "adds OpenAI Codex + Google Antigravity tracking and pets\n\n"
-            "Based on Clawdmeter by Nick Welter (@weltern) & Claude\n"
+            "github.com/Lukynda0/AGENTMETER\n"
+            "Claude Code, OpenAI Codex and Google Antigravity usage\n\n"
+            "Built on Clawdmeter by Nick Welter (@weltern) & Claude\n"
             "github.com/weltern/Clawdmeter\n\n"
             "MIT licensed · the Clawd mascot is © Anthropic PBC and is "
             "not covered by the MIT license · unofficial, not affiliated "
@@ -2866,6 +2879,12 @@ class SettingsPanel(QWidget):
             self.codex_pet_combo.setCurrentIndex(self._codex_pet_ids.index(want))
         self.codex_pet_combo.setEnabled(bool(pets))
         self.codex_pet_combo.blockSignals(False)
+
+    def _on_layout_changed(self, idx: int) -> None:
+        if 0 <= idx < len(self._layout_modes):
+            app_settings.set_layout_mode(self._layout_modes[idx][0])
+            if self._on_providers_changed:
+                self._on_providers_changed(False)
 
     def _on_show_claude_toggled(self, checked: bool) -> None:
         app_settings.set_show_claude(checked)
@@ -3455,10 +3474,28 @@ class Dashboard(QMainWindow):
         # AGENTMETER: Claude, Codex and Antigravity are equal cards on this page,
         # each with a header, its mascot/pet and its limits, and each can be
         # switched off in Settings. `layout` below is the Claude card's.
+        # The card has two parts so the "agents side by side" layout can pull
+        # them apart: claude_agents (header + mascots) and claude_limits (bars).
         self.claude_card = QWidget()
-        layout = QVBoxLayout(self.claude_card)
+        self._claude_card_layout = QVBoxLayout(self.claude_card)
+        self._claude_card_layout.setContentsMargins(0, 0, 0, 0)
+        self._claude_card_layout.setSpacing(12)
+        self.claude_agents = QWidget()
+        layout = QVBoxLayout(self.claude_agents)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
+        self.claude_limits = QWidget()
+        limits_layout = QVBoxLayout(self.claude_limits)
+        limits_layout.setContentsMargins(0, 0, 0, 0)
+        limits_layout.setSpacing(12)
+        self._claude_card_layout.addWidget(self.claude_agents, 1)
+        self._claude_card_layout.addWidget(self.claude_limits, 0)
+        # Tool name above the bars, shown only in the side-by-side layout
+        # (where the bars sit apart from the header).
+        self.claude_limits_title = QLabel("CLAUDE", objectName="provName")
+        self.claude_limits_title.setStyleSheet(f"color: {TOOL_COLORS['claude']};")
+        self.claude_limits_title.hide()
+        limits_layout.addWidget(self.claude_limits_title)
         claude_head = QHBoxLayout()
         claude_head.setSpacing(8)
         claude_name = QLabel("CLAUDE", objectName="provName")
@@ -3505,7 +3542,8 @@ class Dashboard(QMainWindow):
         group_session = QVBoxLayout()
         group_session.setContentsMargins(0, 0, 0, 0)
         group_session.setSpacing(6)
-        group_session.addWidget(self.group_label)
+        # The rate-mood label belongs with the mascot, in the agents part.
+        layout.addWidget(self.group_label)
         self.session_row, self.session_title, self.session_pct, self.session_bar, self.session_reset = self._build_row("SESSION (5h)")
         # AGENTMETER: SESSION sits in a row of its own so WEEKLY can join it
         # side by side when several tool cards share the page (see
@@ -3515,7 +3553,8 @@ class Dashboard(QMainWindow):
         self._sess_line.setSpacing(24)
         self._sess_line.addLayout(self.session_row, 1)
         group_session.addLayout(self._sess_line)
-        layout.addLayout(group_session)
+        limits_layout.addLayout(group_session)
+        layout = limits_layout          # everything below is the limits part
         self._claude_layout = layout
         self._bars_side_by_side = False
         self.weekly_row, self.weekly_title, self.weekly_pct, self.weekly_bar, self.weekly_reset = self._build_row("WEEKLY (7d)")
@@ -3538,6 +3577,24 @@ class Dashboard(QMainWindow):
         self.provider_panel = ProviderPanel(self)
         self.provider_panel.attach(page_layout)
         self.claude_card.setVisible(app_settings.get_show_claude())
+        # "Agents side by side": a row of mascot columns over the limits.
+        self._cols_w = QWidget()
+        self._cols_layout = QHBoxLayout(self._cols_w)
+        self._cols_layout.setContentsMargins(0, 0, 0, 0)
+        self._cols_layout.setSpacing(16)
+        self._cols_div = QFrame(objectName="provDivider")
+        self._cols_div.setFixedHeight(1)
+        self._limits_w = QWidget()
+        self._limits_layout = QVBoxLayout(self._limits_w)
+        self._limits_layout.setContentsMargins(0, 0, 0, 0)
+        self._limits_layout.setSpacing(14)
+        for _w in (self._cols_w, self._cols_div, self._limits_w):
+            _w.hide()
+        page_layout.addWidget(self._cols_w, 1)
+        page_layout.addWidget(self._cols_div)
+        page_layout.addWidget(self._limits_w, 0)
+        self._layout_mode = "cards"
+        self._apply_layout_mode()     # a saved "columns" layout, from the start
 
         # Status badge: only visible when nearing/at the rate limit. When
         # hidden it takes zero vertical space so the WEEKLY bar hugs the
@@ -4601,6 +4658,41 @@ class Dashboard(QMainWindow):
     # the "ACTIVE SESSIONS" header and the session text, measured on Windows.
     _SHELF_MIN_WITH_CARDS = SessionShelf.MIN_MASCOT + 130
 
+    def _apply_layout_mode(self) -> None:
+        """Arrange the tools per Settings → Display → Layout:
+
+        * ``cards`` — one card per tool, stacked: header, mascots, bars.
+        * ``columns`` — the tools' mascots side by side in columns, and under
+          them only the limits, tool by tool.
+        """
+        mode = app_settings.get_layout_mode()
+        if mode == self._layout_mode:
+            return
+        self._layout_mode = mode
+        rows = self.provider_panel.rows
+        if mode == "columns":
+            self._cols_layout.addWidget(self.claude_agents, 1)
+            self._limits_layout.addWidget(self.claude_limits)
+            for p, row in rows.items():
+                self._cols_layout.addWidget(row.agents_w, 1)
+                self._limits_layout.addWidget(row.limits_w)
+            self.claude_card.hide()
+            self.claude_limits_title.show()
+            self.provider_panel.set_columns(True)
+            for w in (self._cols_w, self._cols_div, self._limits_w):
+                w.show()
+        else:
+            self._claude_card_layout.insertWidget(0, self.claude_agents, 1)
+            self._claude_card_layout.addWidget(self.claude_limits, 0)
+            self.claude_limits_title.hide()
+            for row in rows.values():
+                row.restore_parts()
+            self.provider_panel.set_columns(False)
+            for w in (self._cols_w, self._cols_div, self._limits_w):
+                w.hide()
+            self.claude_card.setVisible(app_settings.get_show_claude())
+        QTimer.singleShot(0, self.shelf.relayout_tiles)
+
     def _set_bars_side_by_side(self, on: bool) -> None:
         """Move Claude's WEEKLY bar beside SESSION (on) or back under it."""
         if on == self._bars_side_by_side:
@@ -4619,6 +4711,7 @@ class Dashboard(QMainWindow):
         session shelf could be squeezed until its mascots vanished (text only)
         while the other cards still drew their pets. Reserve room for a mascot
         so every card shows one; without other cards keep upstream behaviour."""
+        self._apply_layout_mode()
         others = any(self.provider_panel._on.values())
         cards = sum(self.provider_panel._on.values()) + int(app_settings.get_show_claude())
         if others != getattr(self, "_cards_mode", None):
@@ -4651,7 +4744,9 @@ class Dashboard(QMainWindow):
         if pet_changed:
             self.provider_panel.reload_pets()
         claude_on = app_settings.get_show_claude()
-        self.claude_card.setVisible(claude_on)
+        self.claude_card.setVisible(claude_on and self._layout_mode == "cards")
+        self.claude_agents.setVisible(claude_on)
+        self.claude_limits.setVisible(claude_on)
         self.mini.set_claude_visible(claude_on)
         self.compact_view.set_claude_visible(claude_on)
         self.provider_panel.settings_changed()

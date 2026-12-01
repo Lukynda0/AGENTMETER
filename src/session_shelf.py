@@ -502,6 +502,8 @@ def scoped_reset_text(window, minutes: int) -> str:
     if window.resets_at is None:
         if getattr(window, "fresh", False):   # AGENTMETER Codex/Antigravity
             return "new window starts on next use"
+        if getattr(window, "fresh", None) is not None and window.pct == 0:
+            return "not used yet"
         return "reset time not reported"
     return f"resets in {format_minutes(minutes)}"
 
