@@ -64,3 +64,21 @@ def test_antigravity_groups_by_vendor():
     assert by["CLAUDE"].used_pct == 100                # missing fraction = empty pool
     assert by["GEMINI"].resets_at == P._parse_iso("2027-01-15T07:00:00Z")  # soonest
     assert [w.label for w in wins] == ["GEMINI", "CLAUDE"]
+
+
+def test_antigravity_quota_summary_has_5h_and_weekly_per_group():
+    summary = {"response": {"groups": [
+        {"displayName": "Gemini Models", "buckets": [
+            {"bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 0.94,
+             "resetTime": "2027-01-20T12:00:00Z"},
+            {"bucketId": "gemini-5h", "window": "5h", "remainingFraction": 0.78,
+             "resetTime": "2027-01-15T10:00:00Z"}]},
+        {"displayName": "Claude and GPT models", "buckets": [
+            {"window": "weekly", "remainingFraction": 1},
+            {"window": "5h"}]},
+    ]}}
+    wins = P.parse_antigravity_quota_summary(summary, NOW)
+    assert [(w.label, w.used_pct) for w in wins] == [
+        ("GEMINI · SESSION (5h)", 22), ("GEMINI · WEEKLY (7d)", 6),
+        ("CLAUDE + GPT · SESSION (5h)", 100), ("CLAUDE + GPT · WEEKLY (7d)", 0)]
+    assert wins[1].resets_at == P._parse_iso("2027-01-20T12:00:00Z")

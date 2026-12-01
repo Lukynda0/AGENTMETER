@@ -83,11 +83,23 @@ def main() -> int:
     # The OS colour-scheme hint (for native / un-QSS'd surfaces — notably macOS
     # native text) is set to match the active theme by apply_theme() below, so a
     # light theme renders correctly on every platform.
-    app.setApplicationName("Clawdmeter")
-    # AGENTMETER fork: shown name only; the application NAME above stays
-    # "Clawdmeter" because it picks the data folder (history, themes).
-    app.setApplicationDisplayName("AGENTMETER")
+    # AGENTMETER has its own settings and data folder. On the first launch it
+    # copies Clawdmeter's over (once), then the two stay independent.
+    from PySide6.QtCore import QStandardPaths
+    app.setOrganizationName(app_settings.LEGACY_ORG)
+    app.setApplicationName(app_settings.LEGACY_APP)
+    legacy_data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     app.setOrganizationName(app_settings.ORG)
+    app.setApplicationName(app_settings.APP)
+    app.setApplicationDisplayName("AGENTMETER")
+    if not mock:
+        try:
+            app_settings.migrate_from_clawdmeter()
+            app_settings.migrate_data_dir(
+                legacy_data,
+                QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+        except Exception:   # noqa: BLE001 - a migration must never block launch
+            logging.getLogger(__name__).exception("Settings migration failed")
     # Ties the app to packaging/clawdmeter.desktop so Wayland uses its icon
     # (the app_id must match the .desktop basename). No-op on Windows.
     app.setDesktopFileName("clawdmeter")

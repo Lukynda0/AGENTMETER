@@ -295,12 +295,22 @@ _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _ag_user_status(info: dict, timeout: float = 2.5) -> dict | None:
+    return _ag_call(info, "GetUserStatus", timeout)
+
+
+def _ag_quota_summary(info: dict, timeout: float = 2.5) -> dict | None:
+    """``RetrieveUserQuotaSummary``: per model group, a 5-hour AND a weekly
+    bucket (the numbers Antigravity's own Usage panel shows)."""
+    return _ag_call(info, "RetrieveUserQuotaSummary", timeout)
+
+
+def _ag_call(info: dict, method: str, timeout: float = 2.5) -> dict | None:
     port = info.get("httpPort")
     token = info.get("csrfToken")
     if not port or not token:
         return None
     url = (f"http://127.0.0.1:{int(port)}/"
-           "exa.language_server_pb.LanguageServerService/GetUserStatus")
+           f"exa.language_server_pb.LanguageServerService/{method}")
     body = json.dumps({"metadata": {"ideName": "antigravity",
                                     "extensionName": "antigravity",
                                     "locale": "en"}}).encode()
@@ -314,6 +324,44 @@ def _ag_user_status(info: dict, timeout: float = 2.5) -> dict | None:
             return json.loads(r.read())
     except (OSError, ValueError):
         return None
+
+
+def _group_short(name: str) -> str:
+    low = (name or "").lower()
+    if low.startswith("gemini"):
+        return "GEMINI"
+    if "claude" in low and "gpt" in low:
+        return "CLAUDE + GPT"
+    if "claude" in low:
+        return "CLAUDE"
+    if "gpt" in low:
+        return "GPT-OSS"
+    return (name or "MODELS").upper().replace(" MODELS", "")
+
+
+def parse_antigravity_quota_summary(summary: dict, now: float) -> list[ProviderWindow]:
+    """``RetrieveUserQuotaSummary`` JSON -> windows, per group the 5-hour
+    then the weekly bucket ("GEMINI · 5H", "GEMINI · WEEKLY"). A bucket without
+    ``remainingFraction`` is empty (proto3 drops a zero)."""
+    groups = ((summary or {}).get("response") or summary or {}).get("groups") or []
+    out: list[ProviderWindow] = []
+    for g in groups:
+        short = _group_short(g.get("displayName") or "")
+        buckets = g.get("buckets") or []
+        order = {"5h": 0, "weekly": 1}
+        for b in sorted(buckets, key=lambda b: order.get(b.get("window"), 9)):
+            win = b.get("window") or ""
+            remaining = float(b.get("remainingFraction", 0.0) or 0.0)
+            used = int(round((1.0 - max(0.0, min(1.0, remaining))) * 100))
+            reset = _parse_iso(b.get("resetTime"))
+            fresh = False
+            if reset is not None and reset <= now:
+                used, reset, fresh = 0, None, True
+            label = f"{short} · " + ("WEEKLY (7d)" if win == "weekly"
+                                     else "SESSION (5h)" if win == "5h"
+                                     else (b.get("displayName") or win).upper())
+            out.append(ProviderWindow(label, used, reset, fresh))
+    return out
 
 
 def _antigravity_installed(home: Path) -> bool:
@@ -387,6 +435,15 @@ class AntigravityReader:
             snap.note = "Antigravity isn't running"
             return snap
         snap.plan, snap.windows = parse_antigravity_status(status, now)
+        # Prefer the per-group 5h + weekly buckets when this build offers them.
+        try:
+            info = json.loads(self._good_file.read_text(encoding="utf-8"))
+            summary = _ag_quota_summary(info)
+            wins = parse_antigravity_quota_summary(summary, now) if summary else []
+        except (OSError, ValueError, AttributeError):
+            wins = []
+        if wins:
+            snap.windows = wins
         snap.online = True
         self._last_ok = snap
         return snap
@@ -428,8 +485,9 @@ class ProviderAlerts:
 
     @staticmethod
     def _pretty(label: str) -> str:
-        return {"SESSION (5h)": "Session (5h)", "WEEKLY (7d)": "Weekly (7d)"}.get(
-            label, label.title())
+        out = label.replace("SESSION (5h)", "Session (5h)").replace("WEEKLY (7d)", "Weekly (7d)")
+        return " ".join(w if any(c.islower() for c in w) or not w.isalpha() else w.title()
+                        for w in out.split(" "))
 
     def observe(self, snap: ProviderSnapshot, *, enabled: bool, session_threshold: int,
                 weekly_threshold: int, reached_enabled: bool = True,

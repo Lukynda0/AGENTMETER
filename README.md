@@ -15,10 +15,9 @@
        alt="AGENTMETER dashboard: Claude, Codex and Antigravity cards, each with its own live sessions, mascots and limit bars">
 </p>
 
-> AGENTMETER is a fork of [weltern/Clawdmeter](https://github.com/weltern/Clawdmeter)
-> (itself based on [HermannBjorgvin/Clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter)),
-> extended to track Codex and Antigravity as equals of Claude Code. See
-> [Credits](#credits).
+> AGENTMETER is built on the code of [Clawdmeter](https://github.com/weltern/Clawdmeter),
+> a Claude Code usage dashboard, and extends it to track Codex and Antigravity
+> as equals of Claude Code. See [Credits](#credits).
 
 ## Contents
 
@@ -37,7 +36,7 @@ bars with reset countdowns — and every card can be switched off.
 
 | | Claude Code | OpenAI Codex | Google Antigravity |
 |---|:-:|:-:|:-:|
-| Usage limits with reset countdown | 5h + weekly (+ per-model limits) | 5h + weekly | per model group (Gemini / Claude / GPT-OSS) |
+| Usage limits with reset countdown | 5h + weekly (+ per-model limits) | 5h + weekly | 5h + weekly per model group (Gemini / Claude + GPT) |
 | One pet per live session, with its title | Clawd | your Codex pets | Orbi |
 | Live activity — CODING / READING / THINKING / SEARCHING / PLANNING / INTEGRATING — and what it's acting on | ✓ | ✓ | ✓ |
 | Sub-agents as small pets under their session | ✓ | ✓ | ✓ |
@@ -46,9 +45,20 @@ bars with reset countdowns — and every card can be switched off.
 | Compact list, mini readout, tray tooltip | ✓ | ✓ | ✓ |
 | Stats: sessions, streak, busiest day, activity mix, heatmap | ✓ + value at API prices | ✓ + tokens by model | ✓ + agent steps |
 
-When several cards share the window, each card's two bars sit side by side so
-every card keeps room for its pets. Turn tools you don't use off in
-**Settings → Display → AI tools** and the rest get the space:
+When several cards share the window, each card's bars sit side by side so
+every card keeps room for its pets.
+
+Prefer the agents next to each other? Switch **Settings → Display → AI tools →
+Layout** to **Agents side by side, limits below**: every tool's pets get a
+column, and all the limits are listed underneath.
+
+<p align="center">
+  <img src="assets/agentmeter/dashboard_columns.png" width="600"
+       alt="Agents side by side: Claude, Codex and Antigravity pets in three columns with all limits below">
+</p>
+
+Turn tools you don't use off in **Settings → Display → AI tools** and the rest
+get the space:
 
 <p align="center">
   <img src="assets/agentmeter/dashboard_noclaude.png" width="380"
@@ -136,7 +146,8 @@ Pushover, Gotify or a generic JSON webhook.
 - **General** — always on top, auto-hiding title bar, quit on close, start at
   sign-in, update checks, Start-menu shortcut.
 - **Display** — sessions and sub-agents on/off, token figures on/off,
-  **AI tools** (show Claude / Codex / Antigravity, choose the Codex pet),
+  **AI tools** (show Claude / Codex / Antigravity, choose the Codex pet, the
+  layout),
   Claude's extra per-model limits.
 - **Appearance** — the **Agentmeter** dark and light themes (default), 16 more
   presets, follow-the-system mode, and a custom theme editor with an eyedropper
@@ -158,7 +169,7 @@ extra logins or API keys.
 |---|---|---|
 | **Claude Code** | Anthropic's usage endpoint, with your Claude Code sign-in (`~/.claude/.credentials.json`) | Claude Code transcripts in `~/.claude/projects` |
 | **Codex** | the `rate_limits` Codex records in its session logs after each turn (`~/.codex/sessions/**/rollout-*.jsonl`) | the same logs (last tool call, `parent_thread_id` for sub-agents, `token_count` events); titles from `~/.codex/session_index.jsonl` |
-| **Antigravity** | `GetUserStatus` on Antigravity's own language server on `127.0.0.1` (found via `~/.gemini/antigravity/daemon/hub_*.json`) — **Antigravity must be running** | `~/.gemini/antigravity/conversation_summaries.db` and each conversation's step database |
+| **Antigravity** | `RetrieveUserQuotaSummary` (5h + weekly per model group) on Antigravity's own language server on `127.0.0.1` (found via `~/.gemini/antigravity/daemon/hub_*.json`) — **Antigravity must be running** | `~/.gemini/antigravity/conversation_summaries.db` and each conversation's step database |
 
 ## Download
 
@@ -169,8 +180,10 @@ The build is not code-signed, so Windows SmartScreen asks the first time:
 click **More info → Run anyway**. AGENTMETER checks this repository for new
 releases (Settings → General → Updates) and offers them from the tray menu.
 
-Coming from Clawdmeter? AGENTMETER keeps your settings and history, takes over
-its run-at-sign-in entry and Start-menu shortcut, and can run beside it.
+Coming from Clawdmeter? On its first launch AGENTMETER copies your Clawdmeter
+settings and usage history once; after that the two keep separate settings. It
+takes over Clawdmeter's run-at-sign-in entry and Start-menu shortcut, and can
+run beside it.
 
 ## Run from source
 
@@ -195,7 +208,7 @@ then `python -m pytest tests/`. The app icon and Orbi are generated by
 ## Credits
 
 - **Clawdmeter** desktop app by Nick Welter (@weltern) —
-  <https://github.com/weltern/Clawdmeter>. AGENTMETER is a fork of it.
+  <https://github.com/weltern/Clawdmeter>. AGENTMETER started from its code.
 - **Original Clawdmeter** concept, firmware and daemon by Hermann Björgvin
   (@HermannBjorgvin) — <https://github.com/HermannBjorgvin/Clawdmeter>.
 - **Clawd** pixel art from <https://claudepix.vercel.app>; the Clawd character
